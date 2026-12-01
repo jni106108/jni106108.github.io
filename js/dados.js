@@ -45,7 +45,9 @@ const padrao = () => ({
   pagamentos: [],
   lembretes: {}, // overrides { id: { km, meses } }
   // vencimentos (data aaaa-mm-dd vazia = não cadastrado) · dispensado = IPVA isento / sem seguro (sem alerta)
-  documentos: { ipva: { venc: '', valor: '', dispensado: false }, licenciamento: { venc: '' }, seguro: { venc: '', seguradora: '', dispensado: false }, cnh: { venc: '' } },
+  // v10.9: ipva.forma = unica | parcelado; parcelado: venc = 1º vencimento, valor = total, parcelas = nº (mensais);
+  // cada parcela paga é um pagamento { doc: 'ipva', ano, parcela: n }
+  documentos: { ipva: { venc: '', valor: '', dispensado: false, forma: 'unica', parcelas: 3 }, licenciamento: { venc: '' }, seguro: { venc: '', seguradora: '', dispensado: false }, cnh: { venc: '' } },
   // tema: sistema | claro | escuro · odometro: moderno | classico · corRodas: null = original
   // backupDias: lembrete de backup (0 = nunca) · ultimoBackup: data do último backup feito
   // placaDianteira: original (centro) | lado (lado do motorista)

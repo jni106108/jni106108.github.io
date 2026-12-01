@@ -169,6 +169,15 @@ const urlManual = pagina => {
 // Novidades de cada versão (a primeira da lista é a atual). Aparece em Configurações → Novidades e abre
 // sozinha na primeira vez que o app é aberto numa versão nova. Para publicar uma versão: acrescente no topo.
 const NOVIDADES = [
+  { versao: '10.9', data: '01/12/2026', titulo: 'Telas mais enxutas e IPVA parcelado', itens: [
+    'IPVA em cota única ou parcelado: informe o 1º vencimento, o valor total e o nº de parcelas; cada parcela tem o botão Pagar e o alerta segue a próxima em aberto.',
+    'Registrar serviço: tipo em botões com ícone, data e km lado a lado e serviços feitos em grade.',
+    'Configurações numa tela só: uma linha por opção, com ícone.',
+    'Revisões: barra do intervalo usado e carimbo menor; toque abre os detalhes.',
+    'Alertas: o que nunca foi registrado vira etiqueta no fim.',
+    'Veículo: vencimentos no alto; campos vazios ficam escondidos (“+ completar”).',
+    'Ícones no catálogo, no histórico e na aba Ganhos; lançar ganhos com o valor no visor.',
+  ] },
   { versao: '10.8', data: '01/12/2026', titulo: 'Menu mais discreto e Personalizar mais espaçoso', itens: [
     'O menu de regiões e a barra de partes ficam discretos depois de alguns segundos sem uso; um toque traz de volta (e já vale).',
     'Tocar numa peça fora da região mostrada leva o menu de regiões para a região dela.',
@@ -664,7 +673,7 @@ function textoAlerta(l) {
   const ha = d => (d > 900 ? 'muito tempo' : d === 1 ? '1 dia' : d + ' dias');
   switch (l.tipo) {
     case 'calib': return l.dias === null ? 'sem registro · toque para anotar' : `última há ${ha(l.dias)}${l.status === 'vencido' ? ' · atrasada' : ''}`;
-    case 'doc': return l.dias < 0 ? `venceu em ${D.dataBR(l.venc)} (há ${ha(-l.dias)})` : l.dias === 0 ? 'vence hoje' : `vence em ${D.dataBR(l.venc)} (em ${ha(l.dias)})`;
+    case 'doc': return (l.parcela && l.parcela !== 'quitado' ? l.parcela + ' · ' : '') + (l.dias < 0 ? `venceu em ${D.dataBR(l.venc)} (há ${ha(-l.dias)})` : l.dias === 0 ? 'vence hoje' : `vence em ${D.dataBR(l.venc)} (em ${ha(l.dias)})`);
     case 'km': return `última leitura há ${ha(l.dias)} · toque para atualizar`;
     case 'backup': return l.dias === null ? 'nenhum backup feito ainda' : `último backup há ${ha(l.dias)}`;
     default: return l.status === 'sem-registro' ? 'sem registro · toque para anotar' : textoLembrete(l).replace(l.nome + ': ', '');
@@ -718,11 +727,14 @@ function abrirAlertas() {
       <span class="luz luz-${l.status}">${iconeAlerta(l)}</span>
       <span class="pi-txt"><b>${esc(l.nome)}</b><small>${esc(textoAlerta(l))}</small></span>${carimboAlerta(l)}</button>`;
   const semDocs = statusDocumentos().filter(d => d.status === 'sem-data').length, cal = statusCalibragem();
+  // v10.9: só o que pede ação vira cartão; o que nunca foi registrado vira etiqueta (agrupado no fim)
+  const semReg = al.filter(l => l.status === 'sem-registro'), urgentes = al.filter(l => l.status !== 'sem-registro');
   abrirModal(`
     <div class="pi-cab"><div class="pi-tit"><small>Painel de alertas</small><b>${al.length ? `${al.length} aviso${al.length > 1 ? 's' : ''}` : 'Tudo em dia'}</b></div>
-      ${htmlOdometro(est, v.km)}<button class="fechar" data-acao="fechar-modal" title="Fechar">${ICO.x}</button></div>
-    <div class="cx-corpo pi-lista">${al.length ? al.map(cartao).join('') : `<div class="pi-ok"><span class="luz luz-ok">${ICO.ok}</span><p>Nenhuma manutenção ou documento vencido ou próximo.</p></div>`}
-      ${semDocs ? `<button class="pi-dica" data-livro="veiculo">${ICO.doc}<span>${semDocs} vencimento${semDocs > 1 ? 's' : ''} de documento sem data (IPVA, licenciamento, seguro, CNH) · toque para cadastrar</span></button>` : ''}
+      <button class="fechar" data-acao="fechar-modal" title="Fechar">${ICO.x}</button></div>
+    <div class="cx-corpo pi-lista pi2">${urgentes.length ? urgentes.map(cartao).join('') : !semReg.length ? `<div class="pi-ok"><span class="luz luz-ok">${ICO.ok}</span><p>Nenhuma manutenção ou documento vencido ou próximo.</p></div>` : ''}
+      ${semReg.length ? `<div class="pi-sem"><small>Sem registro · toque para anotar</small><div>${semReg.map(l => `<button ${acaoAlerta(l)} title="${esc(l.nome)}"><span class="luz luz-sem-registro">${iconeAlerta(l)}</span>${esc(curtoServ(l.nome))}</button>`).join('')}</div></div>` : ''}
+      ${semDocs ? `<button class="pi-dica" data-livro="veiculo">${ICO.doc}<span>Cadastrar vencimento: ${statusDocumentos().filter(d => d.status === 'sem-data').map(d => d.nome).join(', ')}</span></button>` : ''}
       ${cal.status === 'ok' ? `<button class="pi-dica" data-acao="calibragem">${ICO.calib}<span>Calibragem dos pneus: última há ${cal.dias} dia${cal.dias === 1 ? '' : 's'} · próximo aviso em ${cal.int - 2 - cal.dias} dia${cal.int - 2 - cal.dias === 1 ? '' : 's'}</span></button>` : ''}</div>
     <div class="cx-rodape"><button class="btn" data-acao="lembretes">Ajustar intervalos</button><button class="btn pri" data-livro="revisoes">Ver revisões</button></div>`,
   false, `painel-instr instr-${est}`);
@@ -745,13 +757,28 @@ function alertas() {
 }
 
 // ── Documentos com vencimento (IPVA, licenciamento, seguro, CNH) ──
+// v10.9: IPVA em cota única ou parcelado. Parcelado: N parcelas mensais a partir do 1º vencimento (venc), valor = total ÷ N;
+// a parcela está paga quando há um pagamento de IPVA do mesmo exercício (ano do 1º vencimento) com o número dela.
+function parcelasIpva(doc = D.getEstado().documentos.ipva) {
+  if (doc.forma !== 'parcelado' || !doc.venc) return null;
+  const n = Math.max(2, Math.min(12, +doc.parcelas || 3)), ano = +doc.venc.slice(0, 4), total = +doc.valor || 0;
+  const pags = D.getEstado().pagamentos.filter(p => p.doc === 'ipva' && +p.ano === ano && p.parcela);
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(doc.venc + 'T12:00'); d.setMonth(d.getMonth() + i);
+    return { n: i + 1, de: n, ano, venc: isoData(d), valor: total ? Math.round(total / n * 100) / 100 : 0, pago: pags.find(p => +p.parcela === i + 1) || null };
+  });
+}
 function statusDocumentos() {
   const docs = D.getEstado().documentos;
   return DOCS.map(([k, nome]) => {
-    const venc = docs[k].venc, dias = venc ? -diasDesde(venc) : null;
+    let venc = docs[k].venc, parcela = null;
+    // IPVA parcelado: o vencimento que vale é o da próxima parcela em aberto
+    const ps = k === 'ipva' && !docs[k].dispensado ? parcelasIpva(docs[k]) : null;
+    if (ps) { const prox = ps.find(p => !p.pago); parcela = prox ? `parcela ${prox.n}/${prox.de}` : 'quitado'; venc = prox ? prox.venc : ps[ps.length - 1].venc; }
+    const dias = venc ? -diasDesde(venc) : null;
     // dispensado = IPVA isento ou sem seguro: não gera alerta
-    const status = docs[k].dispensado ? 'dispensado' : !venc ? 'sem-data' : dias < 0 ? 'vencido' : dias <= 30 ? 'proximo' : 'ok';
-    return { doc: k, nome, venc, dias, status, ...docs[k] };
+    const status = docs[k].dispensado ? 'dispensado' : !venc ? 'sem-data' : parcela === 'quitado' ? 'ok' : dias < 0 ? 'vencido' : dias <= 30 ? 'proximo' : 'ok';
+    return { ...docs[k], doc: k, nome, venc, dias, status, parcela };
   });
 }
 function carimboDoc(status, doc) {
@@ -759,37 +786,63 @@ function carimboDoc(status, doc) {
     proximo: '<span class="carimbo proximo"><small>Vence em breve</small><b>Atenção</b></span>', 'sem-data': '<span class="carimbo neutro"><b>Cadastrar</b></span>',
     dispensado: `<span class="carimbo neutro"><b>${DOCS_POR_ID[doc]?.dispensa?.[1] || 'Dispensado'}</b></span>` }[status];
 }
-function modalDocumento(k) {
-  const d = D.getEstado().documentos[k], { nome, ico, extra, dispensa } = DOCS_POR_ID[k], fora = !!d.dispensado;
+// rasc = o que está sendo digitado (o modal é redesenhado ao trocar cota única/parcelado, nº de parcelas, data ou valor)
+function modalDocumento(k, rasc) {
+  const d = { ...D.getEstado().documentos[k], ...rasc }, { nome, ico, extra, dispensa } = DOCS_POR_ID[k], fora = !!d.dispensado;
   const pagos = DOCS_PAGOS.includes(k), pags = pagos ? D.pagamentosOrdenados(k) : [];
+  const ipva = k === 'ipva', parc = ipva && d.forma === 'parcelado', ps = parc ? parcelasIpva(d) : null;
+  const din = v => (+v ? fmt(+v, 2) : '');
+  // v10.9: explicações viraram um "i" (toque abre); IPVA tem cota única ou parcelado, com as parcelas e o botão de pagar cada uma
   abrirModal(`${cab(`${ico} ${nome}`)}
-    <div class="cx-corpo">
-      ${dispensa ? `<label class="doc-dispensa"><input type="checkbox" data-dispensa ${fora ? 'checked' : ''}><span><b>${dispensa[0]}</b><small>${dispensa[2]}</small></span></label>` : ''}
-      <div class="form" data-docform="${k}" ${fora ? 'hidden' : ''}>
-      <label class="${extra === 'seguradora' ? '' : 'cheio'}">Data de vencimento<input type="date" name="venc" value="${esc(d.venc)}"></label>
-      ${extra === 'seguradora' ? `<label>Seguradora (opcional)<input name="seguradora" value="${esc(d.seguradora || '')}" placeholder="Nome da seguradora"></label>` : ''}
+    <div class="cx-corpo doc-modal">
+      ${dispensa ? `<div class="doc-disp-l"><label class="doc-dispensa"><input type="checkbox" data-dispensa ${fora ? 'checked' : ''}><span><b>${dispensa[0]}</b></span></label>
+        <button type="button" class="info-btn" data-acao="doc-info" aria-label="Saiba mais" title="${esc(dispensa[2])}">${ICO.info}</button></div>
+        <p class="doc-info" data-doc-info hidden>${dispensa[2]}</p>` : ''}
+      <div class="form form-2" data-docform="${k}" ${fora ? 'hidden' : ''}>
+      ${ipva ? `<input type="hidden" name="forma" value="${parc ? 'parcelado' : 'unica'}">
+        <div class="cheio seg doc-forma">${[['unica', 'Cota única'], ['parcelado', 'Parcelado']].map(([v, t]) => `<button type="button" data-acao="ipva-forma" data-forma="${v}" class="${(parc ? 'parcelado' : 'unica') === v ? 'ativo' : ''}">${t}</button>`).join('')}</div>` : ''}
+      <label class="${extra === 'seguradora' || ipva ? '' : 'cheio'}">${parc ? '1º vencimento' : 'Vencimento'}<input type="date" name="venc" value="${esc(d.venc)}"></label>
+      ${ipva ? `<label>${parc ? 'Valor total (R$)' : 'Valor (R$)'}<input name="valor" data-moeda value="${din(d.valor)}" placeholder="0,00" autocomplete="off"></label>` : ''}
+      ${parc ? `<label class="cheio doc-nparc">Parcelas<select name="parcelas">${[2, 3, 4, 5, 6, 8, 10, 12].map(n => `<option value="${n}" ${(+d.parcelas || 3) === n ? 'selected' : ''}>${n}× ${+d.valor ? D.brl(Math.round(+d.valor / n * 100) / 100) : ''}</option>`).join('')}</select></label>` : ''}
+      ${extra === 'seguradora' ? `<label>Seguradora<input name="seguradora" value="${esc(d.seguradora || '')}" placeholder="opcional"></label>` : ''}
     </div>
-    <p class="aviso-fonte" style="margin-top:10px" data-docnota ${fora ? 'hidden' : ''}>O alerta acende em âmbar 30 dias antes e em vermelho depois do vencimento.${k === 'cnh' ? ' A validade da CNH depende da idade: confira a data impressa no documento.' : ''}</p>
+    ${ps ? `<div class="ipva-parcs" data-docpags>${ps.map(p => `<div class="ipva-parc ${p.pago ? 'paga' : ''}">
+        <b>${p.n}/${p.de}</b><span>${D.dataBR(p.venc)}${p.valor ? ` · ${D.brl(p.valor)}` : ''}</span>
+        ${p.pago ? `<small>${ICO.check} paga em ${D.dataBR(p.pago.data).slice(0, 5)}</small>` : `<button type="button" class="btn" data-acao="ipva-pagar" data-parc="${p.n}">Pagar</button>`}</div>`).join('')}</div>` : ''}
     ${pagos ? `<div class="doc-pags" data-docpags ${fora ? 'hidden' : ''}>
-      <div class="secao">Pagamentos <small>entram em Despesas na data em que foram pagos</small></div>
+      <div class="secao">Pagamentos <small>entram em Despesas</small></div>
       ${pags.length ? `<div class="doc-pag-lista">${pags.map(p => `<button class="doc-pag" data-pag="${p.id}" title="Editar pagamento">
-        ${ICO.recibo}<span><b>${nome} ${esc(p.ano || '')}</b><small>pago em ${D.dataBR(p.data)}</small></span><b class="doc-pag-valor">${D.brl(p.valor)}</b>${ICO.lapis}</button>`).join('')}</div>`
-        : `<p class="p-sub">Nenhum pagamento anotado. Ao pagar ${k === 'seguro' ? 'ou renovar o seguro' : `o ${nome.toLowerCase()}`}, anote aqui: o valor entra em Despesas e o vencimento passa para o ano seguinte.</p>`}
-      <button class="btn" data-acao="pag-novo" data-docpag="${k}">${ICO.mais} Anotar pagamento${d.venc ? ' / renovação' : ''}</button>
+        ${ICO.recibo}<span><b>${nome} ${esc(p.ano || '')}${p.parcela ? ` · parcela ${p.parcela}` : ''}</b><small>pago em ${D.dataBR(p.data)}</small></span><b class="doc-pag-valor">${D.brl(p.valor)}</b>${ICO.lapis}</button>`).join('')}</div>` : ''}
+      ${parc ? '' : `<button class="btn" data-acao="pag-novo" data-docpag="${k}">${ICO.mais} Anotar pagamento${d.venc ? ' / renovação' : ''}</button>`}
     </div>` : ''}</div>
     <div class="cx-rodape">${d.venc && !fora ? '<button class="btn perigo" data-acao="doc-limpar" style="margin-right:auto">Remover data</button>' : ''}
       ${d.venc && !fora && !pagos && k !== 'cnh' ? '<button class="btn" data-acao="doc-renovar" title="Avança o vencimento em 1 ano">Renovado (+1 ano)</button>' : ''}
       <button class="btn pri" data-acao="doc-salvar">Salvar</button></div>`);
   // marcar "isento" / "sem seguro" esconde a data e os pagamentos
   $('[data-dispensa]')?.addEventListener('change', e => {
-    for (const s of ['[data-docform]', '[data-docnota]', '[data-docpags]']) { const el = $(s); if (el) el.hidden = e.target.checked; }
+    for (const s of ['[data-docform]', '[data-docnota]']) { const el = $(s); if (el) el.hidden = e.target.checked; }
+    document.querySelectorAll('[data-docpags]').forEach(el => { el.hidden = e.target.checked; });
   });
+  if (ipva) {
+    const v = $('[data-docform] [data-moeda]'); if (v) mascaraMoeda(v, 2);
+    // parcelado: mudou a data ou o nº de parcelas → redesenha; digitou o valor → atualiza o valor de cada parcela na hora
+    if (parc) {
+      const f = $('[data-docform]');
+      f.addEventListener('change', e => { if (e.target.name && e.target.name !== 'valor') modalDocumento(k, camposDocumento().campos); });
+      f.addEventListener('input', e => {
+        if (e.target.name !== 'valor') return;
+        const novas = parcelasIpva({ ...d, ...camposDocumento().campos }) || [];
+        document.querySelectorAll('.ipva-parc span').forEach((s, i) => { const p = novas[i]; if (p) s.textContent = `${D.dataBR(p.venc)}${p.valor ? ' · ' + D.brl(p.valor) : ''}`; });
+      });
+    }
+  }
 }
 const maisUmAno = data => { const d = new Date(data + 'T12:00'); d.setFullYear(d.getFullYear() + 1); return isoData(d); };
 // campos do formulário de vencimento (data e seguradora)
 function camposDocumento() {
   const f = $('[data-docform]'), campos = {};
-  f.querySelectorAll('input[name]').forEach(i => { campos[i.name] = i.value.trim(); });
+  f.querySelectorAll('input[name], select[name]').forEach(i => { campos[i.name] = i.hasAttribute('data-moeda') ? (numero(i.value) || '') : i.value.trim(); });
+  if (campos.parcelas) campos.parcelas = +campos.parcelas;
   campos.dispensado = !!$('[data-dispensa]')?.checked;   // IPVA isento / sem seguro
   return { k: f.dataset.docform, campos };
 }
@@ -1214,23 +1267,58 @@ function gerarTitulo(r) {
   return `${TIPOS[r.tipo] || 'Serviço'}${z ? ' · ' + z : ''}`;
 }
 const servNome = id => D.lembretes().find(l => l.id === id)?.nome || id;
+// v10.9: nome curto do serviço programado, sem o verbo e sem o parêntese ("Troca do fluido de freio (DOT 4)" → "Fluido de freio")
+const curtoServ = s => s.replace(/\s*\(.*?\)/g, '').replace(/^(troca|inspeção|verificação|substituição|limpeza)\s+(d[oa]s?|de)\s+/i, '').replace(/^./, c => c.toUpperCase());
+const servCurto = id => curtoServ(servNome(id));
+// v10.9: tipo do serviço em botões com ícone (o nome completo fica no title)
+const TIPO_CURTO = { troca: 'Troca', preventiva: 'Preventiva', reparo: 'Reparo', inspecao: 'Inspeção', estetica: 'Estética', outro: 'Outro' };
+const TICO = {
+  troca: '<svg viewBox="0 0 24 24"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg>',
+  preventiva: '<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
+  reparo: '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.4 2.4-2.8-.8-.8-2.8z"/></svg>',
+  inspecao: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>',
+  estetica: '<svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.3 5.8.5-4.4 3.8 1.3 5.6L12 15.3 7.1 18.2l1.3-5.6L4 8.8l5.8-.5z"/></svg>',
+  outro: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+};
+// v10.9: ícones dos quadros da aba Ganhos
+const ICO_GANHO = {
+  entra: '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  sai: '<svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
+  saldo: '<svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg>',
+};
+// v10.9: ícones das linhas de Configurações
+const CICO = {
+  tema: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+  tela: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M15.5 2.5l2 1.5-2 1.5M8.5 21.5l-2-1.5 2-1.5"/></svg>',
+  odo: '<svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 13l4-4"/><circle cx="12" cy="13" r="1.2"/></svg>',
+  doc: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+  pino: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/></svg>',
+  estrela: TICO.estetica,
+};
 function renderRegistro() {
   const r = rascunho, novo = !D.getEstado().registros.some(x => x.id === r.id), auto = !!r.tituloAuto;
   const din = v => (+v ? fmt(+v, 2) : '');
   abrirModal(`${cab(novo ? 'Registrar serviço' : 'Editar registro')}
-    <div class="cx-corpo"><div class="form" data-form>
-      <label><span class="rot-info">Tipo <button type="button" class="info-btn" data-acao="info-tipo" aria-label="O que é cada tipo" title="O que é cada tipo">${ICO.info}</button></span>
-        <select name="tipo">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}" ${r.tipo === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label>Zona do carro<select name="zona">${ZONAS.map(z => `<option value="${z.id}" ${r.zona === z.id ? 'selected' : ''}>${esc(z.nome)}</option>`).join('')}</select>
-        <small class="zona-nota" data-zona-nota ${!r._zonaManual && r.servicos?.length && !r.servicoFixo ? '' : 'hidden'}>Definida pelos serviços marcados</small></label>
+    <div class="cx-corpo"><div class="form form-reg" data-form>
+      <div class="cheio reg-tipo"><span class="rot-info">Tipo <button type="button" class="info-btn" data-acao="info-tipo" aria-label="O que é cada tipo" title="O que é cada tipo">${ICO.info}</button></span>
+        <div class="tipo-ops" role="radiogroup" aria-label="Tipo">${Object.keys(TIPOS).map(k => `<label class="${r.tipo === k ? 'on' : ''}" title="${esc(TIPOS[k])}">
+          <input type="radio" name="tipo" value="${k}" ${r.tipo === k ? 'checked' : ''}>${TICO[k]}<span>${TIPO_CURTO[k]}</span></label>`).join('')}</div></div>
       <div class="info-tipos cheio" data-info-tipo hidden><b>Qual tipo escolher?</b>
         <dl>${Object.entries(TIPOS).map(([k, t]) => `<dt>${t}</dt><dd>${TIPOS_INFO[k]}</dd>`).join('')}</dl></div>
       <label>Data<input type="date" name="data" value="${esc(r.data)}" required></label>
-      <label>Quilometragem<input type="number" inputmode="numeric" name="km" value="${esc(r.km)}" placeholder="km no hodômetro"></label>
+      <label>Quilometragem<input type="number" inputmode="numeric" name="km" value="${esc(r.km)}" placeholder="km"></label>
+      <label class="cheio">Zona do carro<select name="zona">${ZONAS.map(z => `<option value="${z.id}" ${r.zona === z.id ? 'selected' : ''}>${esc(z.nome)}</option>`).join('')}</select>
+        <small class="zona-nota" data-zona-nota ${!r._zonaManual && r.servicos?.length && !r.servicoFixo ? '' : 'hidden'}>Definida pelos serviços marcados</small></label>
       <div class="titulo-campo cheio">
         <label>Título<input name="titulo" value="${esc(auto ? gerarTitulo(r) : r.titulo)}" placeholder="Ex.: Troca de pastilhas dianteiras" ${auto ? 'disabled' : ''}></label>
         <label class="chk-auto"><input type="checkbox" data-titulo-auto ${auto ? 'checked' : ''}> Gerar com base nas demais informações</label>
       </div>
+      <div class="servs servs-grade"><label class="servs-tit">Serviços feitos</label>
+        ${r.servicoFixo
+          // registro aberto a partir de um item da manutenção programada: só aquele serviço, travado
+          ? `<label class="serv-fixo marcado"><input type="checkbox" checked disabled><span class="serv-ico">${SICO[r.servicoFixo] || ICO.chave}</span><span>${esc(servCurto(r.servicoFixo))}</span></label>`
+          // mesmos ícones das revisões e do painel de alertas
+          : D.lembretes().map(l => `<label class="${r.servicos.includes(l.id) ? 'marcado' : ''}" title="${esc(l.nome)}"><input type="checkbox" data-serv="${l.id}" ${r.servicos.includes(l.id) ? 'checked' : ''}><span class="serv-ico">${SICO[l.id] || ICO.chave}</span><span>${esc(servCurto(l.id))}</span></label>`).join('')}</div>
       <div class="pecas-form"><label>Peças</label>
         ${r.pecas.map((p, i) => `<div class="pf-linha">
           <input data-pf="${i}" data-c="desc" value="${esc((p.oem ? p.oem + ' · ' : '') + (p.desc || ''))}" placeholder="Nº OEM · descrição">
@@ -1243,22 +1331,13 @@ function renderRegistro() {
       </div>
       <label>Mão de obra (R$)<input name="maoDeObra" data-moeda value="${din(r.maoDeObra)}" placeholder="0,00" autocomplete="off"></label>
       <label>Oficina / loja<input name="oficina" value="${esc(r.oficina)}"></label>
-      <div class="servs"><label class="servs-tit">Serviços programados realizados</label>
-        ${r.servicoFixo
-          // registro aberto a partir de um item da manutenção programada: só aquele serviço, travado
-          ? `<label class="serv-fixo"><input type="checkbox" checked disabled><span class="serv-ico">${SICO[r.servicoFixo] || ICO.chave}</span>${esc(servNome(r.servicoFixo))}</label>
-             <small class="serv-nota">Registro individual deste serviço. Para anotar vários serviços juntos, use “Anotar serviço”.</small>`
-          // mesmos ícones das revisões e do painel de alertas
-          : D.lembretes().map(l => `<label class="${r.servicos.includes(l.id) ? 'marcado' : ''}"><input type="checkbox" data-serv="${l.id}" ${r.servicos.includes(l.id) ? 'checked' : ''}><span class="serv-ico">${SICO[l.id] || ICO.chave}</span>${esc(l.nome)}</label>`).join('')
-            + '<small class="serv-nota">O registro também aparece no histórico da zona de cada serviço marcado (ex.: óleo + rodízio aparece em Motor e em Rodas).</small>'}</div>
-      <label class="cheio">Observações<textarea name="obs" placeholder="Marca usada, garantia, sintomas…">${esc(r.obs)}</textarea></label>
+      <label class="cheio">Observações<textarea name="obs" rows="2" placeholder="Marca usada, garantia, sintomas…">${esc(r.obs)}</textarea></label>
       <div class="fotos-form"><label>Fotos e notas fiscais</label>
         <div class="anexos" data-fotos></div>
         <div class="foto-botoes">
           <label class="btn foto-add">${ICO.camera} Tirar foto<input type="file" accept="image/*" capture="environment" data-addfoto hidden></label>
           <label class="btn foto-add">${ICO.galeria} Galeria<input type="file" accept="image/*" multiple data-addfoto hidden></label>
         </div>
-        <small class="serv-nota">Tire uma foto da nota, da peça ou do serviço. As fotos ficam guardadas neste aparelho e entram no backup.</small>
       </div>
     </div></div>
     <div class="cx-rodape">
@@ -1272,6 +1351,7 @@ function renderRegistro() {
   f.addEventListener('input', e => {
     const t = e.target, val = t.hasAttribute('data-moeda') ? (numero(t.value) || '') : t.value;   // dinheiro: guarda o número
     if (t.name) rascunho[t.name] = val;
+    if (t.name === 'tipo') f.querySelectorAll('.tipo-ops label').forEach(l => l.classList.toggle('on', l.contains(t)));
     if (t.dataset.pf !== undefined) {
       const p = rascunho.pecas[+t.dataset.pf];
       if (t.dataset.c === 'desc') { const m = t.value.match(/^([0-9A-Z]{6,12})\s*·\s*(.*)$/); if (m) { p.oem = m[1]; p.desc = m[2]; } else { p.oem = ''; p.desc = t.value; } }
@@ -1445,13 +1525,12 @@ function abrirGanho(g) {
   const [ini, fim] = semana(-1), novo = !g;
   g ||= { inicio: ini, fim, valor: '' };
   abrirModal(`${cab(`${ICO.carteira} ${novo ? 'Lançar ganhos' : 'Editar ganhos'}`)}
-    <div class="cx-corpo ganho" data-ganho="${esc(g.id || '')}">
-      <p class="aviso-fonte">Quanto o carro rendeu no período: motorista de aplicativo, caronas, ajudas de custo… (os apps fecham por semana).</p>
+    <div class="cx-corpo ganho ganho2" data-ganho="${esc(g.id || '')}" title="Quanto o carro rendeu no período: motorista de aplicativo, caronas, ajudas de custo… (os apps fecham por semana)">
+      <div class="b-visor ganho-visor"><label class="b-lin"><span class="b-rot">Valor recebido</span><span class="b-lcd"><em>R$</em><input data-g="valor" inputmode="decimal" placeholder="0,00" value="${g.valor ? fmt(g.valor, 2) : ''}" autocomplete="off"></span></label></div>
       <div class="ganho-atalhos"><button class="btn" data-acao="ganho-semana" data-sem="-1">Semana passada</button><button class="btn" data-acao="ganho-semana" data-sem="0">Esta semana</button></div>
-      <div class="form">
+      <div class="form form-2">
         <label>Data inicial<input type="date" data-g="inicio" value="${esc(g.inicio)}"></label>
         <label>Data final<input type="date" data-g="fim" value="${esc(g.fim)}"></label>
-        <label class="cheio ganho-valor">Valor recebido<span><em>R$</em><input data-g="valor" inputmode="decimal" placeholder="0,00" value="${g.valor ? fmt(g.valor, 2) : ''}" autocomplete="off"></span></label>
       </div>
     </div>
     <div class="cx-rodape">${novo ? `<button class="btn" data-livro="ganhos" style="margin-right:auto">Ver lançamentos</button>` : `<button class="btn perigo" data-acao="item-excluir" data-item="ganho:${g.id}" style="margin-right:auto">Excluir</button>`}
@@ -1463,35 +1542,29 @@ function abrirGanho(g) {
 function modalConfig() {
   const c = cfg();
   const seg = (chave, opcoes) => `<div class="seg cfg-seg">${opcoes.map(([v, t]) => `<button data-cfg="${chave}:${v}" class="${c[chave] === v ? 'ativo' : ''}">${t}</button>`).join('')}</div>`;
+  // v10.9: uma linha por opção (ícone, nome e a escolha à direita); a explicação de cada uma fica no title
+  const linha = (ico, nome, dica, ctl) => `<div class="cfg-l" title="${esc(dica)}"><span class="ico-q">${ico}</span><b>${nome}</b>${ctl}</div>`;
   abrirModal(`${cab('Configurações')}
-    <div class="cx-corpo cfg">
+    <div class="cx-corpo cfg cfg2">
       <div class="secao">Aparência</div>
-      <div class="cfg-linha"><div><b>Tema e fundo do 3D</b><small>Claro, escuro ou igual ao modo noturno do aparelho</small></div>
-        ${seg('tema', [['sistema', 'Sistema'], ['claro', 'Claro'], ['escuro', 'Escuro']])}</div>
-      <div class="cfg-linha"><div><b>Disposição da tela</b><small>Automática pelo formato da tela · “Em pé” ou “Deitada” fixam o layout (útil em multimídias e tablets)</small></div>
-        ${seg('modoTela', MODOS_TELA.map(([k, t]) => [k, t]))}</div>
-      <div class="cfg-linha"><div><b>Hodômetro</b><small>Visual do painel superior e do painel de alertas · toque e segure no hodômetro para editar o km</small></div>
-        ${seg('odometro', [['moderno', 'Moderno'], ['classico', 'Clássico']])}</div>
-      <div class="cfg-linha"><div><b>Documento do veículo</b><small>Branco (CRLV novo) ou verde (antigo)</small></div>
-        ${trocaDoc(c.documento)}</div>
-      <div class="cfg-linha"><div><b>Pontos sobre o carro</b><small>Marcadores clicáveis de cada zona</small></div>
-        ${seg('pinos', [[true, 'Mostrar'], [false, 'Ocultar']])}</div>
-      <div class="cfg-linha"><div><b>Personalizar o carro</b><small>Aerofólio, placa dianteira, cor das rodas e pneus · atalho: toque e segure o carro</small></div>
-        <button class="btn" data-acao="personalizar">${ICO.pincel} Personalizar</button></div>
+      ${linha(CICO.tema, 'Tema', 'Claro, escuro ou igual ao modo noturno do aparelho (também muda o fundo do 3D)', seg('tema', [['sistema', 'Sistema'], ['claro', 'Claro'], ['escuro', 'Escuro']]))}
+      ${linha(CICO.tela, 'Tela', 'Automática pelo formato da tela; “Em pé” ou “Deitada” fixam o layout (útil em multimídias e tablets)', seg('modoTela', [['auto', 'Auto'], ['empe', 'Em pé'], ['deitado', 'Deitada']]))}
+      ${linha(CICO.odo, 'Hodômetro', 'Visual do painel de cima e do painel de alertas · toque e segure o hodômetro para editar o km', seg('odometro', [['moderno', 'Moderno'], ['classico', 'Clássico']]))}
+      ${linha(CICO.doc, 'Documento', 'Visual da ficha do veículo: branco (CRLV novo) ou verde (antigo)', seg('documento', [['branco', 'Branco'], ['verde', 'Verde']]))}
+      ${linha(CICO.pino, 'Pontos no carro', 'Marcadores clicáveis de cada zona sobre o 3D',
+        `<button class="cfg-sw ${c.pinos ? 'on' : ''}" data-cfg="pinos:${!c.pinos}" role="switch" aria-checked="${!!c.pinos}" aria-label="Pontos no carro"><i></i></button>`)}
       <div class="secao">Backup e dados</div>
-      <div class="menu-lista">
-        <button data-acao="backup">${ICO.nuvem}<span>Fazer backup agora<br><small style="margin:0">no celular: escolha Google Drive (ou e-mail, WhatsApp…)</small></span><small>${c.ultimoBackup ? 'último: ' + D.dataBR(c.ultimoBackup) : 'nunca feito'}</small></button>
-        <button data-acao="importar">${ICO.up}<span>Restaurar backup</span></button>
-        <button data-acao="relatorio">${ICO.pdfArq}<span>Relatório para revenda (PDF)</span></button>
-        <button data-acao="exportar-csv">${ICO.planilha}<span>Exportar histórico (planilha CSV)</span></button>
+      <div class="cfg-g">
+        <button data-acao="backup" title="No celular: escolha Google Drive, e-mail, WhatsApp…">${ICO.nuvem}<span>Backup agora<small>${c.ultimoBackup ? 'último: ' + D.dataBR(c.ultimoBackup) : 'nunca feito'}</small></span></button>
+        <button data-acao="importar">${ICO.up}<span>Restaurar</span></button>
+        <button data-acao="relatorio">${ICO.pdfArq}<span>Relatório PDF</span></button>
+        <button data-acao="exportar-csv">${ICO.planilha}<span>Planilha CSV</span></button>
       </div>
-      <div class="cfg-linha"><div><b>Lembrete de backup</b><small>Acende uma luz no painel quando passar do prazo</small></div>
-        ${seg('backupDias', [[7, '7 dias'], [15, '15 dias'], [30, '30 dias'], [0, 'Nunca']])}</div>
-      <p class="aviso-fonte" style="margin-top:10px">Os dados ficam salvos só neste aparelho. O backup reúne tudo (inclusive as fotos) num único arquivo; para restaurar, use “Restaurar backup” e escolha esse arquivo.</p>
+      ${linha(ICO.sino, 'Lembrar backup', 'Acende uma luz no painel quando passar do prazo. Os dados ficam só neste aparelho; o backup reúne tudo (inclusive as fotos) num arquivo.',
+        seg('backupDias', [[7, '7 d'], [15, '15 d'], [30, '30 d'], [0, 'Nunca']]))}
       <div class="secao">Sobre</div>
-      <div class="menu-lista"><button data-acao="novidades">${ICO.sino}<span>Novidades da versão</span><small>${VERSAO_APP}</small></button></div>
-      <p class="aviso-fonte" style="margin-top:10px"><b>Lancer Club 67 · versão ${NOVIDADES[0].versao}</b><br>Mitsubishi Lancer (CY4A) · ${VEICULO_BASE.motor}. Catálogo: EPC Mitsubishi (Amayama). Manual do proprietário Lancer 2012.</p>
-      ${carro.modeloReal ? `<p class="aviso-fonte">Modelo 3D: “Mitsubishi Lancer Sedan 2009” por <a href="https://sketchfab.com/3d-models/mitsubishi-lancer-sedan-2009-5219adf1a62b4b7393d3c1fc451be88b" target="_blank" rel="noopener">Nieve5677</a> (Sketchfab), licença <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> — simplificado e dividido em peças para este app. Mecânica interna genérica.</p>` : ''}
+      <button class="cfg-l cfg-nov" data-acao="novidades"><span class="ico-q">${CICO.estrela}</span><b>Novidades</b><small>v${NOVIDADES[0].versao}</small><i>›</i></button>
+      <p class="cfg-sobre">Lancer Club 67 · Mitsubishi Lancer (CY4A) · ${VEICULO_BASE.motor} · catálogo EPC Mitsubishi (Amayama) · manual do proprietário Lancer 2012${carro.modeloReal ? ` · modelo 3D “Mitsubishi Lancer Sedan 2009” por <a href="https://sketchfab.com/3d-models/mitsubishi-lancer-sedan-2009-5219adf1a62b4b7393d3c1fc451be88b" target="_blank" rel="noopener">Nieve5677</a>, <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (simplificado; mecânica interna genérica)` : ''}</p>
     </div>`);
 }
 function aplicarTema() {
@@ -1668,8 +1741,15 @@ function modalCatalogo() {
     modalCatalogo.t = setTimeout(() => { const r = $('[data-cat-res]'); if (r) { r.innerHTML = buscaCatalogo(e.target.value); r.scrollTop = 0; } }, 160);
   });
 }
-const catalogoSecoes = () => `<p class="aviso-fonte">${D.catalogo.groups.length} grupos · ${D.catalogo.diagrams.length} diagramas · fonte: EPC Mitsubishi (Amayama), Lancer GT CY4A SNXHL1FB.</p>
-  ${D.catalogo.sections.map(s => `<div class="cat-sec"><button data-sec="${s.id}"><span>${s.id} · ${esc(s.name)}</span><small>${D.catalogo.groups.filter(g => g.section === s.id).length}</small></button>
+// v10.9: ícone de cada seção do catálogo (os mesmos desenhos das partes do carro e dos serviços)
+const svgDe = s => (s?.startsWith('<svg') ? s : `<svg viewBox="0 0 24 24">${s || ''}</svg>`);
+function icoSecao(id) {
+  const eixo = '<path d="M3 12h18"/><circle cx="4.5" cy="12" r="2.5"/><circle cx="19.5" cy="12" r="2.5"/>', emb = '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5v5M12 15.5v5"/>';
+  return svgDe({ '01': ZICO.motor, '02': SICO.oleo, '03': ZICO.tanque, '04': ZICO.arrefecimento, '05': ZICO.escapamento, '06': ZICO.eletrica, '07': emb, '08': ZICO.transmissao,
+    '09': eixo, '10': eixo, '11': ZICO.rodas, '12': ZICO.susp_d, '13': ZICO.susp_t, '14': ZICO.freios, '15': ZICO.direcao, '16': ZICO.teto, '17': ZICO.porta_d,
+    '18': ZICO.parachoque_d, '19': ZICO.painel, '20': ZICO.bancos, '21': ZICO.farois, '22': ZICO.climatizacao, '23': ICO.chave }[id] || ICO.chave);
+}
+const catalogoSecoes = () => `${D.catalogo.sections.map(s => `<div class="cat-sec"><button data-sec="${s.id}"><span class="ico-q">${icoSecao(s.id)}</span><span>${s.id} · ${esc(s.name)}</span><small>${D.catalogo.groups.filter(g => g.section === s.id).length}</small></button>
     <div class="cat-gr" hidden>${D.catalogo.groups.filter(g => g.section === s.id).map(botaoGrupo).join('')}</div></div>`).join('')}`;
 function buscaCatalogo(q) {
   q = q.trim();
@@ -2308,17 +2388,26 @@ function quandoLembrete(l) {
   if (l.proxData) p.push(`até ${D.dataBR(l.proxData)}`);
   return `Próxima ${p.join(' ou ')} · última ${D.dataBR(l.ultimo.data)}`;
 }
+// quanto do intervalo já foi usado (0 a 1; o que estiver mais perto entre km e tempo); null sem registro ou sem intervalo
+function fracLembrete(l) {
+  if (!l.ultimo || (!l.km && !l.meses)) return null;
+  const fk = l.km && l.faltaKm !== null ? 1 - l.faltaKm / l.km : 0, fd = l.meses && l.faltaDias !== null ? 1 - l.faltaDias / (l.meses * 30.44) : 0;
+  return Math.max(0, Math.min(1, Math.max(fk, fd)));
+}
 // Cartão da revisão: toque abre/fecha os detalhes (texto completo, intervalo, especificação e o último serviço).
 // O lançamento fica no botão "Anotar serviço" do rodapé.
 function cartaoLembrete(l) {
   const aberto = ui.livro.rev === l.id, u = l.ultimo;
   const intervalo = [l.km ? 'a cada ' + D.km(l.km) : '', l.meses ? `${l.km ? '' : 'a cada '}${l.meses} meses` : ''].filter(Boolean).join(' ou ') || 'sem intervalo definido';
-  return `<div class="l-card rev st-borda-${l.status} ${aberto ? 'aberto' : ''}">
-    <button class="rev-cab" data-rev="${l.id}" aria-expanded="${aberto}">
+  // v10.9: fechado = ícone, nome curto, carimbo (menor) e a barra do quanto já se usou do intervalo; o texto vai para os detalhes
+  const fr = fracLembrete(l);
+  return `<div class="l-card rev rev2 st-borda-${l.status} ${aberto ? 'aberto' : ''}">
+    <button class="rev-cab" data-rev="${l.id}" aria-expanded="${aberto}" title="${esc(l.nome)}">
       <span class="l-ico">${SICO[l.id] || ICO.chave}</span>
-      <span class="l-txt"><b>${esc(l.nome)}</b><small>${esc(quandoLembrete(l))}</small></span>${carimbo(l.status)}</button>
+      <span class="l-txt"><b>${esc(curtoServ(l.nome))}</b>${fr !== null ? `<span class="rev-barra st-${l.status}"><i style="width:${Math.round(fr * 100)}%"></i></span>` : ''}</span>${carimbo(l.status)}</button>
     ${aberto ? `<div class="rev-det">
       <dl>
+        ${l.proxKm || l.proxData ? '' : `<dt>Situação</dt><dd>${esc(quandoLembrete(l))}</dd>`}
         <dt>Intervalo</dt><dd>${intervalo}</dd>
         ${l.proxKm || l.proxData ? `<dt>Próxima</dt><dd>${[l.proxKm ? 'aos ' + D.km(l.proxKm) : '', l.proxData ? 'até ' + D.dataBR(l.proxData) : ''].filter(Boolean).join(' ou ')}${l.faltaKm !== null || l.faltaDias !== null ? ` <span class="rev-falta">(${esc(textoLembrete(l).replace(l.nome + ': ', ''))})</span>` : ''}</dd>` : ''}
         <dt>Especificação</dt><dd>${esc(l.detalhe || '—')}</dd>
@@ -2478,7 +2567,7 @@ const conteudoLivro = {
     const ls = D.lembretes().sort((a, b) => ordem[a.status] - ordem[b.status] || (a.faltaKm ?? 1e9) - (b.faltaKm ?? 1e9));
     const ok = ls.filter(l => l.status === 'ok').length;
     return {
-      titulo: 'Revisões', sub: `Manutenção programada do manual · ${ok} de ${ls.length} em dia · toque num item para ver os detalhes`,
+      titulo: 'Revisões', sub: `Manutenção programada do manual · ${ok} de ${ls.length} em dia`,
       itens: ls.map(l => cartaoLembrete(l)),
       acoes: `<button data-acao="lembretes">${ICO.ajustes}<span>Ajustar intervalos</span></button>${BTN_ANOTAR}`,
     };
@@ -2493,13 +2582,15 @@ const conteudoLivro = {
       // o selo do ano abre/fecha os serviços daquele ano; contagem e total ficam sempre à vista
       itens.push(`<button class="l-ano ${aberto ? 'aberto' : ''}" data-ano="${ano}" aria-expanded="${aberto}"><b>${ano}</b>
         <span>${rs.length} serviço${rs.length > 1 ? 's' : ''} · ${D.brl(tot)}</span>${ICO.seta}</button>`);
-      if (aberto) rs.forEach((r, i) => itens.push(`<button class="l-evento ${i === rs.length - 1 ? 'ultimo' : ''}" data-item="reg:${r.id}" aria-haspopup="menu">
-        <span class="l-data">${D.dataBR(r.data).slice(0, 5)}</span>
-        <span class="l-txt"><b>${esc(r.titulo || TIPOS[r.tipo])}</b><small>${esc(ZONA_POR_ID[r.zona]?.nome || '')} · ${D.km(r.km)}${r.oficina ? ' · ' + esc(r.oficina) : ''}</small></span>
+      // v10.9: ícone do serviço (o do 1º serviço programado marcado; sem nenhum, o da parte do carro); a data vai para a linha de baixo
+      if (aberto) rs.forEach((r, i) => itens.push(`<button class="l-evento l-evento2 ${i === rs.length - 1 ? 'ultimo' : ''}" data-item="reg:${r.id}" aria-haspopup="menu">
+        <span class="ico-q">${r.servicos?.length && SICO[r.servicos[0]] ? SICO[r.servicos[0]] : svgDe(ZICO[r.zona] || TICO[r.tipo])}</span>
+        <span class="l-txt"><b>${esc(r.titulo || TIPOS[r.tipo])}</b><small>${D.dataBR(r.data).slice(0, 5)} · ${D.km(r.km)}${r.oficina ? ' · ' + esc(r.oficina) : ''}</small></span>
         <span class="l-valor">${D.brl(D.totalRegistro(r))}</span></button>`));
     }
     return {
-      titulo: 'Histórico', sub: regs.length ? `${regs.length} serviço${regs.length > 1 ? 's' : ''} · toque no ano para abrir ou fechar · toque num serviço para ver, editar ou excluir` : 'Linha do tempo por ano',
+      // (com um ano só, o selo do ano já mostra a contagem e o total)
+      titulo: 'Histórico', sub: lista.length > 1 ? `${regs.length} serviços · ${D.brl(regs.reduce((s, r) => s + D.totalRegistro(r), 0))}` : regs.length ? '' : 'Linha do tempo por ano',
       itens, vazio: '<div class="mao-vazio">Nenhum serviço anotado ainda.<br>Comece pela última troca de óleo!</div>',
       acoes: `${regs.length ? `<button data-acao="relatorio">${ICO.pdfArq}<span>Relatório PDF</span></button>` : ''}${BTN_ANOTAR}`,
     };
@@ -2555,12 +2646,13 @@ const conteudoLivro = {
     const gasto = itensDespesa().filter(x => noPeriodo(x.data, per)).reduce((s, x) => s + x.valor, 0), saldo = ganho - gasto;
     const dias = g => Math.max(1, Math.round((new Date(g.fim) - new Date(g.inicio)) / 864e5) + 1);
     return {
-      titulo: 'Ganhos', sub: 'Motorista de aplicativo, caronas, ajudas… · saldo = ganhos − gastos com o carro no período',
+      titulo: 'Ganhos', sub: '',
       ferramentas: `<div class="l-filtros"><label class="l-sel"><select data-ganhos="periodo">${PERIODOS.map(([k, t]) => `<option value="${k}" ${k === per ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>`,
-      topo: `<div class="l-resumo ganhos">
-        <div><b class="pos">${D.brl(ganho)}</b><small>ganhos · ${gs.length} período${gs.length === 1 ? '' : 's'}</small></div>
-        <div><b>${D.brl(gasto)}</b><small>gastos com o carro</small></div>
-        <div><b class="${saldo >= 0 ? 'pos' : 'neg'}">${D.brl(saldo)}</b><small>saldo no período</small></div></div>`,
+      // v10.9: ícones nos três quadros (entrou, saiu, saldo = ganhos − gastos com o carro)
+      topo: `<div class="l-resumo ganhos ganhos2" title="Motorista de aplicativo, caronas, ajudas… · saldo = ganhos − gastos com o carro no período">
+        <div><i class="pos">${ICO_GANHO.entra}</i><b class="pos">${D.brl(ganho)}</b><small>ganhos · ${gs.length} período${gs.length === 1 ? '' : 's'}</small></div>
+        <div><i>${ICO_GANHO.sai}</i><b>${D.brl(gasto)}</b><small>gastos com o carro</small></div>
+        <div><i class="${saldo >= 0 ? 'pos' : 'neg'}">${ICO_GANHO.saldo}</i><b class="${saldo >= 0 ? 'pos' : 'neg'}">${D.brl(saldo)}</b><small>saldo</small></div></div>`,
       itens: gs.map(g => `<button class="l-ganho" data-item="ganho:${g.id}" aria-haspopup="menu">
         <span class="l-txt"><b>${D.dataBR(g.inicio).slice(0, 5)} a ${D.dataBR(g.fim)}</b><small>${dias(g)} dia${dias(g) > 1 ? 's' : ''} · ${D.brl((+g.valor || 0) / dias(g))}/dia</small></span>
         <b class="l-valor">${D.brl(g.valor)}</b></button>`),
@@ -2580,13 +2672,20 @@ const conteudoLivro = {
           : `<input name="${nome}" type="${tipo}" value="${esc(v[nome] ?? '')}" placeholder="${ph}" autocomplete="off" ${tipo === 'number' ? 'inputmode="numeric"' : ''}>`;
         return `<label class="d-campo ${cls}"><span class="d-rot">${rot}</span>${ctl}</label>`;
       }
+      // v10.9: fora da edição, campo vazio não aparece (o link "completar" no alto leva à edição)
+      if (nome && valor === undefined && !v[nome]) { vazios++; return ''; }
       return `<div class="d-campo ${cls}" ${balao ? `data-balao="${esc(balao)}" role="button" tabindex="0"` : ''}><span class="d-rot">${rot}</span><span class="d-val">${esc(valor ?? (v[nome] || '—'))}</span></div>`;
     };
-    return {
-      titulo: 'Veículo',
-      ferramentas: trocaDoc(estilo),
-      corpo: `<div class="doc doc-${estilo} ${ed ? 'editando' : ''}" data-doc>
-        <div class="d-topo"><div><b>Ficha do veículo</b><small>Visual inspirado no CRLV · sem valor de documento</small></div><img src="marca/icone-192.png" alt=""></div>
+    let vazios = 0;
+    // v10.9: vencimentos no alto, em grade 2×2 (o que pede ação primeiro); a ficha vem depois
+    const vencTxt = d => d.status === 'dispensado' ? (d.doc === 'ipva' ? 'isento' : 'sem seguro')
+      : d.status === 'sem-data' ? 'cadastrar' : d.status === 'ok' ? `em dia · ${D.dataBR(d.venc).slice(0, 6)}${d.venc.slice(2, 4)}`
+      : d.status === 'vencido' ? 'vencido' : d.dias === 0 ? 'vence hoje' : `vence em ${nDias(d.dias)}`;
+    const vencLinha = d => (d.parcela && d.parcela !== 'quitado' && d.status !== 'sem-data' ? `${d.parcela.replace('parcela ', '')} · ` : '') + vencTxt(d);
+    const venc = `<div class="venc2-tit">Vencimentos</div><div class="venc2">${statusDocumentos().map(d => `<button class="venc2-it st-${d.status}" data-doc="${d.doc}" title="${esc(d.nome)}">
+      <span class="l-ico">${DOCS_POR_ID[d.doc].ico}</span><b>${d.nome}</b><small>${vencLinha(d)}</small></button>`).join('')}</div>`;
+    const ficha = `<div class="doc doc-${estilo} ${ed ? 'editando' : ''}" data-doc>
+        <div class="d-topo"><div><b>Ficha do veículo</b></div><img src="marca/icone-192.png" alt=""></div>
         <div class="d-grade">
           ${campo('Código Renavam', 'renavam', { cls: 'mono', ph: '11 dígitos' })}
           ${campo('Placa', 'placa', { cls: 'mono destaque', ph: 'ABC1D23' })}
@@ -2610,20 +2709,13 @@ const conteudoLivro = {
           ${campo('Produção (aaaa.mm)', 'producao', { ph: '2012.05', valor: v.producao || '—' })}
           <div class="d-campo"><span class="d-rot">Cor no 3D</span><div class="cores">${CORES.map(([n, c]) => `<button type="button" title="${n}" ${ed ? `data-cor="${c}"` : 'disabled'} class="${(ui.livro.cor || v.cor) === c ? 'ativo' : ''}" style="background:${c}"></button>`).join('')}</div></div>
         </div>
-      </div>
-      <div class="venc"><div class="venc-tit">Vencimentos <small>acendem no painel de alertas 30 dias antes</small></div>
-        ${statusDocumentos().map(d => {
-          // texto curto em linhas próprias (sem "…" cortando a informação)
-          const pag = DOCS_PAGOS.includes(d.doc) && D.pagamentosOrdenados(d.doc)[0];   // último pagamento anotado
-          const linhas = d.status === 'dispensado' ? [d.doc === 'ipva' ? 'isento neste veículo' : 'sem seguro contratado']
-            : !d.venc ? ['toque para cadastrar', pag && `último pago: ${D.brl(pag.valor)} em ${D.dataBR(pag.data)}`]
-            : [d.status === 'ok' ? `vence em ${D.dataBR(d.venc)}` : textoAlerta({ ...d, tipo: 'doc' }),
-              [d.seguradora && esc(d.seguradora), pag && `pago ${D.brl(pag.valor)} em ${D.dataBR(pag.data)}`].filter(Boolean).join(' · ')];
-          return `<button class="l-card venc-card st-borda-${d.status}" data-doc="${d.doc}">
-          <span class="l-ico">${DOCS_POR_ID[d.doc].ico}</span>
-          <span class="l-txt"><b>${d.nome}</b>${linhas.filter(Boolean).map(t => `<small>${t}</small>`).join('')}</span>
-          ${carimboDoc(d.status, d.doc)}</button>`; }).join('')}
-      </div>`,
+      </div>`;
+    return {
+      titulo: 'Veículo',
+      ferramentas: trocaDoc(estilo),
+      corpo: `${ed ? '' : venc}
+      <div class="venc2-tit">Ficha${!ed && vazios ? ` <button class="ficha-comp" data-acao="editar-veiculo">+ completar ${vazios} campo${vazios > 1 ? 's' : ''}</button>` : ''}</div>
+      ${ficha}`,
       acoes: ed ? `<button data-acao="cancelar-veiculo">Cancelar</button><button class="pri" data-acao="salvar-veiculo">Salvar</button>`
         : `<button class="pri" data-acao="editar-veiculo">Editar dados</button>`,
     };
@@ -2790,6 +2882,22 @@ function onClique(e) {
       if (ds.acao === 'doc-salvar' && !campos.venc) return toast('Informe a data de vencimento');
       D.atualizarDocumento(k, campos); fecharModal();
       return toast(ds.acao === 'doc-renovar' ? `Renovado até ${D.dataBR(campos.venc)}` : ds.acao === 'doc-limpar' ? 'Data removida' : 'Vencimento salvo');
+    }
+    case 'doc-info': { const el = $('[data-doc-info]'); if (el) el.hidden = !el.hidden; return; }
+    // v10.9: IPVA cota única ou parcelado (o que já foi digitado continua no rascunho)
+    case 'ipva-forma': { const { campos } = camposDocumento(); campos.forma = ds.forma; return modalDocumento('ipva', campos); }
+    case 'ipva-pagar': {   // anota o pagamento da parcela hoje (a data e o valor podem ser corrigidos tocando no pagamento)
+      const { campos } = camposDocumento();
+      if (!campos.venc) return toast('Informe o 1º vencimento');
+      if (!(+campos.valor > 0)) return toast('Informe o valor total do IPVA');
+      D.atualizarDocumento('ipva', campos);
+      const p = parcelasIpva()?.find(x => x.n === +ds.parc); if (!p) return;
+      D.salvarPagamento({ doc: 'ipva', ano: p.ano, parcela: p.n, data: D.hoje(), valor: p.valor });
+      if (!parcelasIpva().some(x => !x.pago)) {   // última parcela: o IPVA do ano seguinte começa a contar
+        D.atualizarDocumento('ipva', { venc: maisUmAno(campos.venc) });
+        toast(`IPVA ${p.ano} quitado · próximo 1º vencimento ${D.dataBR(maisUmAno(campos.venc))}`);
+      } else toast(`Parcela ${p.n}/${p.de} paga · entra em Despesas`);
+      return modalDocumento('ipva');
     }
     // pagamentos de IPVA, licenciamento e seguro
     case 'pag-novo': {   // guarda a data digitada antes de abrir o pagamento
