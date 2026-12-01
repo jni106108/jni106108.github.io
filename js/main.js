@@ -163,6 +163,11 @@ const urlManual = pagina => {
 // Novidades de cada versão (a primeira da lista é a atual). Aparece em Configurações → Novidades e abre
 // sozinha na primeira vez que o app é aberto numa versão nova. Para publicar uma versão: acrescente no topo.
 const NOVIDADES = [
+  { versao: '10.3', data: '01/12/2026', titulo: 'Resumo e Livro de bordo na tela deitada', itens: [
+    'Tela deitada: com nada aberto, a área da esquerda mostra os próximos cuidados e o último abastecimento (toque para abrir).',
+    'Livro de bordo abre na área da esquerda, com o carro à vista no palco; em Despesas, a pizza fica ao lado da legenda.',
+    'Nome da peça num balão acima do ponto, sempre dentro do palco (não passa mais por baixo dos botões de câmera).',
+  ] },
   { versao: '10.2', data: '01/12/2026', titulo: 'Tela deitada em colunas', itens: [
     'Tela deitada (tablet, multimídia, PC): o carro fica num palco à direita (40% da tela) e os menus abrem à esquerda, entre o trilho e o carro.',
     'O painel da zona (peças, histórico, reparos) abre na área da esquerda: o carro continua à vista, com a peça destacada.',
@@ -388,7 +393,7 @@ function montarInterface() {
   $('#cor-pop').addEventListener('input', onCorInput);   // balão da cor personalizada
   $('#calib-pop').addEventListener('input', e => { const k = e.target.dataset.calib; if (k && ui.calib) (ui.calib.valores ||= {})[k] = e.target.value; });
   // a fonte do menu (Barlow Condensed) chega depois: reajusta o título quando ela carregar
-  document.fonts?.ready.then(() => { ajustarTitulo(); ajustarMargem(); });
+  document.fonts?.ready.then(() => { ajustarTitulo(); ajustarMargem(); for (const el of $('#pinos').children) el._w = 0; });   // remede os balões dos pinos
   ui.montado = true;
 }
 
@@ -404,6 +409,7 @@ function atualizarBarra() {
   $('#consumo').setAttribute('aria-label', media ? `Consumo médio: ${fmt(media, 1)} quilômetros por litro` : 'Consumo médio ainda não medido');
   renderLuzes();
   corBomba();
+  renderResumo();
   if (!$('#odo-pop').hidden) renderOdoPop();
 }
 
@@ -628,6 +634,45 @@ const acaoAlerta = l => ({ doc: `data-doc="${l.doc}"`, km: 'data-acao="atualizar
 const carimboAlerta = l => ({ km: '<span class="carimbo proximo"><b>Atualizar</b></span>', backup: '<span class="carimbo proximo"><b>Fazer</b></span>' }[l.tipo]
   || (l.tipo === 'doc' ? carimboDoc(l.status) : carimbo(l.status)));
 
+// ── v10.3 (L15): resumo na área dos menus da tela deitada, enquanto nada está aberto ──
+// Dois cartões curtos: próximos cuidados (alertas; sem alertas, as próximas manutenções em dia) e último abastecimento.
+// Só aparece com a classe .largo; o CSS o esconde quando abre painel, personalizar, + ou um balão do trilho.
+const nDias = n => `${n} dia${n === 1 ? '' : 's'}`;
+function curtoAlerta(l) {
+  switch (l.tipo) {
+    case 'doc': return l.dias < 0 ? 'vencido' : l.dias === 0 ? 'hoje' : `em ${nDias(l.dias)}`;
+    case 'km': return l.dias >= 999 ? 'sem leitura' : `há ${nDias(l.dias)}`;
+    case 'backup': return 'pendente';
+    case 'calib': return l.dias === null ? 'sem registro' : `há ${nDias(l.dias)}`;
+  }
+  if (l.status === 'sem-registro') return 'sem registro';
+  if ((l.faltaKm ?? 1) <= 0 || (l.faltaDias ?? 1) <= 0) return 'vencido';
+  return l.faltaDias !== null && (l.faltaKm === null || l.faltaDias <= 30) ? `em ${nDias(l.faltaDias)}` : `em ${D.km(l.faltaKm)}`;
+}
+function renderResumo() {
+  const el = $('#resumo'); if (!el) return;
+  const al = alertas(), prox = al.slice(0, 4);
+  if (prox.length < 3) {   // poucos alertas: completa com as manutenções em dia que vencem primeiro (km convertidos em dias pelo ritmo de uso)
+    const ritmo = ritmoKmDia(), quando = l => Math.min(l.faltaDias ?? 1e9, l.faltaKm !== null ? l.faltaKm / ritmo : 1e9);
+    prox.push(...D.lembretes().filter(l => l.status === 'ok').map(l => ({ ...l, tipo: 'lembrete' })).sort((a, b) => quando(a) - quando(b)).slice(0, 3 - prox.length));
+  }
+  const venc = al.some(l => l.status === 'vencido'), nAl = al.filter(l => l.status === 'vencido' || l.status === 'proximo').length;   // mesmo número do trilho
+  const cuidados = `<div class="rs-card">
+      <button class="rs-cab" data-acao="alertas" title="Abrir o painel de alertas"><span>Próximos cuidados</span>${nAl ? `<b class="rs-n ${venc ? 'vencido' : ''}">${nAl}</b>` : ''}<i>›</i></button>
+      ${prox.map(l => `<button class="rs-item" ${acaoAlerta(l)}><span class="luz luz-${l.status}">${iconeAlerta(l)}</span><b>${esc(l.nome)}</b><small class="rs-${l.status}">${curtoAlerta(l)}</small></button>`).join('')
+        || `<p class="rs-vazio">${ICO.ok} Tudo em dia</p>`}
+    </div>`;
+  const a = D.abastecimentosOrdenados()[0], n = a && nivelBomba(), d = a && diasDesde(a.data);
+  const resta = n ? Math.max(0, n.autonomia - n.km) : 0;
+  const abast = `<button class="rs-card rs-abast" data-acao="abastecer" title="Registrar abastecimento">
+      <span class="rs-cab"><span>Último abastecimento</span>${a ? `<small>${d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${nDias(d)}`}</small>` : ''}<i class="rs-mais">${ICO.mais}</i></span>
+      ${a ? `<span class="rs-val"><b>${D.brl(+a.total || 0)}</b><small><i style="background:${COMB_POR_ID[a.combustivel]?.cor || '#888'}" title="${COMB_POR_ID[a.combustivel]?.nome || ''}"></i>${fmt(+a.litros || 0, 1)} L · R$ ${fmt(+a.preco || 0, 2)}/L</small></span>
+        ${n ? `<span class="rs-tanque nivel-${n.nivel}"><i style="width:${Math.round(resta / n.autonomia * 100)}%"></i></span><small class="rs-aut">≈ ${D.km(resta)} de autonomia</small>` : ''}`
+      : '<small class="rs-vazio">Nenhum anotado · toque para registrar</small>'}
+    </button>`;
+  el.innerHTML = cuidados + abast;
+}
+
 // Painel de alertas (fora do livro): mesmo visual do hodômetro escolhido, com luzes e carimbos
 function abrirAlertas() {
   fecharMenus();
@@ -748,6 +793,10 @@ function criarPinos() {
 function atualizarPinos() {
   if (!cfg().pinos) return;
   const pos = carro.posicoesTela(), reg = zonasRegiao(), f = filtroAtual();
+  // v10.3 (L17): o nome da peça é um balão acima do ponto, mantido dentro da área do carro (deitado: o palco de 40%)
+  // e fora dos botões de câmera/filtro; sem espaço acima (menu de regiões e subitens), vai para baixo do ponto
+  const m = carro._margem || {}, minX = (m.esq || 0) + 6, maxX = window.innerWidth - (m.direita || 0) - 6;
+  let obst;
   for (const el of $('#pinos').children) {
     const id = el.dataset.pino, z = ZONA_POR_ID[id], p = pos[id];
     const mostrar = p && p.visivel && (ui.zona ? ui.zona === id
@@ -756,7 +805,21 @@ function atualizarPinos() {
       : z.externa && p.frente > -0.1);
     el.classList.toggle('oculto', !mostrar);
     el.classList.toggle('on', ui.zona === id);
-    if (mostrar) el.style.transform = `translate(${p.x - 9}px, ${p.y - 9}px)`;
+    if (!mostrar) continue;
+    el.style.transform = `translate(${p.x - 9}px, ${p.y - 9}px)`;
+    const w = el._w ||= el.lastElementChild.offsetWidth, h = 24;   // largura do balão (medida uma vez)
+    const abaixo = p.y - 15 - h < (m.topo || 0) - 4, top = abaixo ? p.y + 15 : p.y - 15 - h, bot = top + h;
+    const x0 = p.x - w / 2, x1 = p.x + w / 2;
+    let dx = 0;
+    if (x1 > maxX) dx = maxX - x1;
+    if (x0 + dx < minX) dx = minX - x0;
+    const o = obst ??= $('#filtro').getBoundingClientRect();
+    if (o.width && bot > o.top && top < o.bottom && x1 + dx > o.left && x0 + dx < o.right) {
+      const a = o.left - 6 - x1, b = o.right + 6 - x0, okA = x0 + a >= minX, okB = x1 + b <= maxX;   // para a esquerda ou a direita dos botões
+      if (okA || okB) dx = okA && (!okB || -a < b) ? a : b;
+    }
+    el.classList.toggle('abaixo', abaixo);
+    el.style.setProperty('--dx', Math.round(dx) + 'px');
   }
 }
 
@@ -1996,7 +2059,7 @@ function abrirLivrete(aba) {
   $('#rotulo').hidden = true;
   $('#livrete').hidden = false;
   renderLivrete();
-  carro.pausar(true);   // o 3D fica parado e desfocado atrás do caderno
+  carro.pausar(true);   // o 3D fica parado atrás do caderno (desfocado; na tela deitada, à vista no palco)
 }
 function fecharLivrete() {
   if (ui.livro.editando) cancelarEdicaoVeiculo();
