@@ -1705,16 +1705,19 @@ button.rs-card:hover { border-color: rgba(120, 170, 255, .45); }
 .pc-seta.esq { left: -4px; background: linear-gradient(270deg, transparent, var(--sup) 55%); justify-items: start; }
 @keyframes cutuca { 50% { transform: translateX(3px); } }
 
-/* Personalizar deitado: painel vertical na área dos menus, à esquerda (lista das opções, uma por linha) e, ao lado,
-   a escolha aberta (rodas, placa, pneus, aerofólio) ou o balão da cor. O carro fica no palco. */
-.largo .perso-lista { --perso-w: 230px; left: var(--area-esq); right: auto; top: var(--topo-l); bottom: auto; max-height: calc(100dvh - var(--topo-l) - 12px);
-  width: var(--perso-w); max-width: none; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; padding: 10px;
-  border-radius: 20px; overflow: hidden; animation: entraEsq .28s cubic-bezier(.2, .8, .2, 1); }
-.largo .perso-lista:has(> .perso-sub, > .perso-flut) { width: min(calc(var(--perso-w) + 330px), calc(100vw - var(--col3d) - var(--area-esq) - 8px)); grid-template-columns: var(--perso-w) minmax(0, 1fr); }
-.largo .perso-topo { grid-column: 1 / -1; grid-template-columns: 38px minmax(0, 1fr) 38px; }
-.largo .perso-topo b { font-size: 14px; } .largo .perso-topo small { font-size: 11px; }
+/* Personalizar deitado (v10.7, revisto na v10.8): painel vertical da altura toda, por cima do trilho (que some enquanto
+   se personaliza), com a lista das opções (ícone, nome e estado). Escolhida uma opção, a lista encolhe para só os
+   ícones (a ativa fica destacada), o título passa a ser o nome da opção e a escolha ocupa o resto do painel. */
+.largo .perso-lista { --perso-w: 210px; left: var(--esq-l); right: auto; top: var(--topo-l); bottom: max(12px, env(safe-area-inset-bottom)); max-height: none;
+  width: calc(var(--perso-w) + 20px); max-width: none; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch; gap: 8px; padding: 10px; border-radius: 20px; overflow: hidden; animation: entraEsq .28s cubic-bezier(.2, .8, .2, 1); }
+.largo .perso-lista.com-sub { --perso-w: 52px; width: min(470px, calc(100vw - var(--col3d) - var(--esq-l) - 8px)); grid-template-columns: var(--perso-w) minmax(0, 1fr); }
+.largo .perso-topo { grid-column: 1 / -1; grid-template-columns: 38px minmax(0, 1fr) 38px; padding-bottom: 8px; }
+.largo .perso-topo b { font-size: 15px; }
 .largo .perso-x, .largo .perso-ok { width: 38px; height: 38px; }
-.largo .perso-car { grid-column: 1; grid-row: 2; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+/* a lista rola na vertical; as setas ficam presas no alto e embaixo da lista */
+.largo .perso-car { grid-column: 1; grid-row: 2; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.largo .perso-car::-webkit-scrollbar { display: none; }
 .largo .perso-carrossel { flex-direction: column; overflow: visible; scroll-snap-type: none; gap: 2px; }
 .largo .perso-item { flex: none; display: grid; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 10px; row-gap: 0; align-items: center;
   justify-items: start; text-align: left; padding: 5px 8px 5px 5px; min-width: 0; }
@@ -1723,24 +1726,61 @@ button.rs-card:hover { border-color: rgba(120, 170, 255, .45); }
 .largo .perso-item b { align-self: end; font-size: 13.5px; }
 .largo .perso-item small { align-self: start; font-size: 10px; }
 .largo .perso-item.ativo { background: var(--acento-suave); }
-.largo .pc-seta { display: none; }
-/* a escolha aberta fica na coluna da direita, sem setinha */
-.largo .perso-lista > .perso-sub, .largo .perso-lista > .perso-flut { grid-column: 2; grid-row: 2; align-self: start; min-width: 0; }
-.largo .perso-lista > .perso-sub { flex-wrap: wrap; align-content: flex-start; overflow: visible; border-bottom: 0; border-left: 1px solid var(--borda); padding: 2px 2px 2px 12px; gap: 6px 2px; }
+.largo .com-sub .perso-item { grid-template-columns: 40px; padding: 3px; justify-items: center; }
+.largo .com-sub .perso-item b, .largo .com-sub .perso-item small { display: none; }
+.largo .pc-seta { position: sticky; left: auto; right: auto; width: 100%; height: 26px; z-index: 2; place-items: center; animation: none; }
+.largo .pc-seta.esq { top: 0; background: linear-gradient(var(--sup) 45%, transparent); }
+.largo .pc-seta.dir { bottom: 0; background: linear-gradient(transparent, var(--sup) 55%); animation: cutucaV 1.6s ease-in-out 3; }
+.largo .pc-seta svg { transform: rotate(90deg); }
+@keyframes cutucaV { 50% { translate: 0 3px; } }
+/* a escolha aberta: coluna da direita, sem setinha */
+.largo .perso-lista > .perso-sub, .largo .perso-lista > .perso-flut { grid-column: 2; grid-row: 2; align-self: start; min-width: 0; max-height: 100%; overflow-y: auto; }
+.largo .perso-lista > .perso-sub { flex-wrap: wrap; align-content: flex-start; border-bottom: 0; border-left: 1px solid var(--borda); padding: 2px 2px 2px 12px; gap: 6px 2px; }
 .largo .perso-lista > .perso-sub button { flex: 0 0 72px; }
+.largo .perso-lista > .perso-sub.perso-pneu { overflow-y: auto; }
 .largo .perso-lista > .perso-sub.perso-pneu button { flex: initial; }
 .largo .perso-lista > .perso-flut { position: static; min-width: 0; box-shadow: none; background: none; padding: 0 0 0 12px; border-left: 1px solid var(--borda); border-radius: 0; animation: none; }
 .largo .perso-flut::after { display: none; }
-/* balão da cor: à direita da lista, no alto */
-.largo .cor-pop { left: calc(var(--area-esq) + var(--perso-w, 230px) + 10px); right: auto; top: var(--topo-l); bottom: auto;
-  width: min(420px, calc(100vw - var(--col3d) - var(--area-esq) - 248px)); max-width: none; margin: 0; }
+/* balão da cor: na coluna da escolha, dentro do painel */
+.largo .cor-pop { left: calc(var(--esq-l) + 82px); right: auto; top: calc(var(--topo-l) + 66px); bottom: auto; margin: 0; padding: 8px 8px 8px 12px;
+  width: calc(min(470px, calc(100vw - var(--col3d) - var(--esq-l) - 8px)) - 92px); max-width: none; max-height: calc(100dvh - var(--topo-l) - 84px); overflow-y: auto;
+  box-shadow: none; border-left: 1px solid var(--borda); border-radius: 0 14px 14px 0; }
 .largo .cor-pop::after { display: none; }
 @media (max-height: 440px) {   /* celular deitado: lista mais estreita e justa */
-  .largo .perso-lista { --perso-w: 180px; padding: 8px; gap: 6px; }
-  .largo .perso-topo small { display: none; }
+  .largo .perso-lista { --perso-w: 170px; padding: 8px; gap: 6px; }
+  .largo .perso-lista.com-sub { --perso-w: 44px; }
+  .largo .perso-topo { padding-bottom: 6px; }
   .largo .perso-item { grid-template-columns: 34px minmax(0, 1fr); padding: 3px 6px 3px 3px; column-gap: 8px; }
+  .largo .com-sub .perso-item { grid-template-columns: 34px; padding: 2px; }
   .largo .perso-item .pi-ico { width: 34px; height: 34px; border-radius: 10px; }
   .largo .perso-item .pi-ico svg { width: 20px; height: 20px; }
   .largo .perso-item b { font-size: 12.5px; }
-  .largo .cor-pop { left: calc(var(--area-esq) + 190px); width: calc(100vw - var(--col3d) - var(--area-esq) - 198px); }
+  .largo .cor-pop { left: calc(var(--esq-l) + 70px); top: calc(var(--topo-l) + 60px); width: calc(min(470px, calc(100vw - var(--col3d) - var(--esq-l) - 8px)) - 78px);
+    max-height: calc(100dvh - var(--topo-l) - 72px); }
+  .largo .cor-roda { width: 96px; height: 96px; }
 }
+
+/* ══ v10.8 ═══════════════════════════════════════════════════════════ */
+/* Cor personalizada sem título (o painel já diz "Cor"): só o ✕ no canto */
+.cor-pop { position: fixed; }
+.cor-x { position: absolute; top: 6px; right: 6px; z-index: 1; width: 28px; height: 28px; }
+.cor-x svg { width: 15px; height: 15px; }
+.cor-pop .cor-brilho { margin-right: 30px; }
+
+/* L28: menu de regiões e barra de partes "descansam" depois de alguns segundos sem uso (classe menu-descansa no body):
+   somem o fundo, a borda, os vizinhos, os pontinhos, o "GERAL" e os nomes das partes; ficam o título e os ícones.
+   Só cor, transparência e transform mudam — nada muda de tamanho, então o carro e o resto da tela não se mexem.
+   Qualquer toque (ou o mouse por cima) volta ao normal, e o toque já vale (setas, título e ícones respondem). */
+.carrossel { transition: left .3s, opacity .2s, background-color .45s, border-color .45s, box-shadow .45s; }
+/* a barra de partes não anima a posição: ao girar a tela, ajustarChips() mediria a barra no meio do caminho (e a passaria para duas fileiras sem precisar) */
+#chips { transition: opacity .2s, background-color .45s, border-color .45s, box-shadow .45s; }
+.car-vizinho, .car-pontos, .car-titulo small, .car-seta, #chips button span, #chips button + button::before { transition: opacity .45s; }
+.car-titulo b, #chips button svg { transition: transform .45s, opacity .45s; }
+body.menu-descansa .carrossel, body.menu-descansa #chips { background-color: transparent; border-color: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.menu-descansa .car-vizinho, body.menu-descansa .car-pontos, body.menu-descansa .car-titulo small { opacity: 0; }
+body.menu-descansa .car-seta { opacity: .18; }
+body.menu-descansa .car-titulo b { transform: scale(.82); opacity: .85; }
+body.menu-descansa #chips button:not(.on) span, body.menu-descansa #chips button + button::before { opacity: 0; }
+body.menu-descansa #chips button:not(.on) svg { transform: translateY(7px); opacity: .7; }
+body.menu-descansa #chips button.on { background: color-mix(in srgb, var(--acento) 70%, transparent); }
