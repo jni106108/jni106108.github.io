@@ -1163,48 +1163,7 @@ body.fab-aberto #pinos, body.personalizando #pinos { visibility: hidden; }
 /* editor do hodômetro (toque longo): alinhado à borda esquerda do painel e sempre dentro da tela */
 .odo-pop { left: -8px; width: min(290px, calc(100vw - 24px)); max-height: calc(100vh - 90px); max-height: calc(100dvh - 90px); overflow-y: auto; }
 
-/* Telas largas (16:9, 16:10, 4:3 deitadas: tablets, multimídias Android, PC) — "L invertido":
-   painel no topo + menu vertical à esquerda com o + embaixo; filtro e enquadrar no canto inferior direito;
-   a área da direita fica para o carro. Telas em pé continuam com a barra embaixo. (Mesma condição de LARGO no main.js.) */
-@media (orientation: landscape) and (min-aspect-ratio: 4/3) {
-  :root { --nav-h: 0px; --trilho: 92px; }
-  .nav-inf { top: calc(max(12px, env(safe-area-inset-top)) + 70px + var(--extra-topo, 0px)); bottom: max(12px, env(safe-area-inset-bottom));
-    left: max(12px, env(safe-area-inset-left)); right: auto; width: var(--trilho); max-width: none; height: auto; margin: 0;
-    flex-direction: column; align-items: stretch; gap: 4px; padding: 8px 6px 10px; border-radius: 22px; box-shadow: var(--sombra); }
-  body.com-painel .nav-inf { right: auto; }
-  .nav-item { flex: none; width: 100%; min-width: 0; padding: 10px 2px 9px; font-size: 10.5px; }
-  .nav-item span { white-space: normal; text-align: center; line-height: 1.15; }
-  .fab-area { margin: auto 0 0; align-self: center; }
-  .fab { width: 58px; height: 58px; box-shadow: 0 10px 24px rgba(47, 125, 255, .42), 0 2px 6px rgba(0, 0, 0, .18); }
-  .fab[aria-expanded="true"] { box-shadow: 0 10px 24px rgba(0, 0, 0, .4); }
-  /* + na horizontal: as opções abrem para a direita, Abastecimento mais perto do botão */
-  .fab-menu { left: calc(100% + 22px); right: auto; bottom: 5px; flex-direction: row-reverse; align-items: center; gap: 12px; }
-  .fab-op { flex-direction: row-reverse; gap: 8px; animation-name: fabOpH; }
-  .fab-op span { padding: 7px 12px; font-size: 13.5px; }
-  @keyframes fabOpH { from { opacity: 0; transform: translateX(-16px) scale(.85); } }
-  .nav-inf .manual-conf { left: calc(100% + 12px); bottom: auto; top: 0; }   /* top exato vem do JS */
-  /* filtro e enquadrar no canto inferior direito */
-  .filtro { left: auto; right: max(12px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); align-items: flex-end; }
-  .filtro-lista { transform-origin: bottom right; }
-  .cam-reset { width: 42px; height: 42px; margin: 0 2px 0 0; }
-  /* menu de regiões, chips, dica e avisos centralizados na área do carro */
-  .carrossel, .chips { left: calc(50% + var(--trilho) / 2 + 6px); width: min(560px, calc(100vw - var(--trilho) - 48px)); }
-  .dica { left: calc(var(--trilho) + 28px); right: auto; transform: none; bottom: 16px; max-width: calc(100vw - var(--trilho) - 240px); white-space: normal; border-radius: 14px; }
-  .toast { bottom: 24px; left: calc(50% + var(--trilho) / 2 + 6px); }
-  .perso-lista { bottom: max(14px, env(safe-area-inset-bottom)); width: min(460px, calc(100vw - 24px)); margin: 0 auto; border-radius: 22px; padding-bottom: 6px; box-shadow: var(--sombra); }
-}
-@media (orientation: landscape) and (min-aspect-ratio: 4/3) and (min-width: 761px) {
-  /* painel de peças aberto à direita: filtro e menu de regiões ficam na faixa livre entre o menu e o painel */
-  body.com-painel .filtro { right: 484px; }
-  body.com-painel .carrossel, body.com-painel .chips { left: calc((100vw - 484px + var(--trilho) + 12px) / 2); width: min(560px, calc(100vw - 508px - var(--trilho) - 24px)); }
-}
-@media (orientation: landscape) and (min-aspect-ratio: 4/3) and (max-height: 440px) {
-  /* celular deitado: menu vertical só com ícones */
-  :root { --trilho: 60px; }
-  .nav-item span { display: none; }
-  .nav-item { padding: 10px 2px; }
-  .fab { width: 48px; height: 48px; }
-}
+/* Telas largas (deitadas): desde a v10.2 o layout fica no bloco "v10.2" no fim deste arquivo (classe .largo no <html>). */
 
 /* ══ v10 ═════════════════════════════════════════════════════════════ */
 /* Menu superior no mesmo visual da barra inferior (cartão com fundo, cantos e sombra), fonte de menu de jogo
@@ -1251,27 +1210,6 @@ body.fab-aberto #pinos, body.personalizando #pinos { visibility: hidden; }
   .chips button { font-size: 15px; padding: 8px 14px 7px; }
 }
 
-/* Telas largas (deitado): subitens numa lista vertical à esquerda, colada no menu, com marcador azul no escolhido;
-   o carro fica à direita dela. Painel de alertas do tamanho dos avisos (sem sobra quando há poucos). */
-@media (orientation: landscape) and (min-aspect-ratio: 4/3) {
-  .chips, body.com-painel .chips { left: calc(max(12px, env(safe-area-inset-left)) + var(--trilho) + 14px); right: auto; width: auto; max-width: 250px; margin: 0;
-    flex-direction: column; align-items: stretch; gap: 2px; padding: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
-  .chips button { margin: 0 !important; text-align: left; white-space: normal; background: none; border: 0; border-left: 3px solid transparent; border-radius: 0 10px 10px 0;
-    box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 17px; font-weight: 700; line-height: 1.05; padding: 7px 14px 6px 12px; color: var(--cena-txt); opacity: .72;
-    text-shadow: 0 1px 8px var(--cena-brilho); }
-  .chips button:hover { background: none; opacity: .9; }
-  .chips button.on { opacity: 1; border-left-color: var(--acento); box-shadow: none; background: linear-gradient(90deg, color-mix(in srgb, var(--acento) 24%, transparent), transparent); }
-  /* uma linha só: as luzes encolhem e quebram dentro do próprio bloco se faltar espaço (o painel cresce para baixo) */
-  .cluster { flex: 0 1 auto; flex-wrap: nowrap; max-width: none; }
-  .luzes { flex: 0 1 auto; min-width: 0; }
-  .luzes-pista { flex: 0 1 auto; }
-}
-@media (orientation: landscape) and (min-aspect-ratio: 4/3) and (max-width: 1199px) { body.com-painel .chips { display: none; } }
-@media (orientation: landscape) and (min-aspect-ratio: 4/3) and (max-height: 440px) {
-  .chips button { font-size: 15.5px; padding: 5px 12px 4px 10px; }
-  .car-pista { height: 46px; } .car-vizinho { line-height: 46px; }
-  .car-titulo b { font-size: 22px; }
-}
 
 /* Registrar serviço: tirar foto na hora ou escolher da galeria; zona definida pelos serviços */
 .foto-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1357,7 +1295,6 @@ body.fab-aberto #pinos, body.personalizando #pinos { visibility: hidden; }
 .chips.mais-dir { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
 .chips.mais-esq { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px); mask-image: linear-gradient(90deg, transparent, #000 44px); }
 .chips.mais-esq.mais-dir { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
-@media (orientation: landscape) and (min-aspect-ratio: 4/3) { .chips { cursor: auto; scroll-snap-type: none; } }
 /* setas duplas do menu de regiões */
 .car-seta svg { width: 21px; height: 21px; stroke-width: 2.2; }
 /* voltar à vista da zona (acima do "carro inteiro") */
@@ -1407,21 +1344,119 @@ body.fab-aberto #pinos, body.personalizando #pinos { visibility: hidden; }
 .cor-hex input { text-transform: uppercase; padding-left: 30px; background: linear-gradient(var(--cor-atual, #fff), var(--cor-atual, #fff)) 6px 50% / 18px 18px no-repeat, var(--sup2); }
 .cor-fabrica { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; border: 0; background: none; padding: 2px 0; color: var(--acento); font-size: 12.5px; font-weight: 700; }
 .cor-fabrica svg { width: 16px; height: 16px; }
-@media (orientation: landscape) and (min-aspect-ratio: 4/3) {
-  :root { --cor-w: 300px; }
-  .cor-pop { left: calc(max(12px, env(safe-area-inset-left))); right: auto; top: var(--chips-top, 150px); bottom: auto; width: var(--cor-w); margin: 0; max-height: calc(100dvh - var(--chips-top, 150px) - 12px); overflow-y: auto; }
-  .cor-pop::after { display: none; }
-  .cor-corpo { flex-direction: column; align-items: stretch; }
-  .cor-roda { align-self: center; width: 150px; height: 150px; }
-}
-@media (orientation: landscape) and (min-aspect-ratio: 4/3) and (max-height: 440px) {
-  .cor-corpo { flex-direction: row; align-items: center; }
-  .cor-roda { width: 112px; height: 112px; }
-  :root { --cor-w: 340px; }
-}
 
-/* deitado com o balão da cor aberto: o painel de baixo vai para a direita do balão (sem sobrepor em telas estreitas) */
-@media (orientation: landscape) and (min-aspect-ratio: 4/3) {
-  body.cor-aberta .perso-lista { left: calc(max(12px, env(safe-area-inset-left)) + var(--cor-w) + 12px); right: auto; margin: 0;
-    width: min(460px, calc(100vw - var(--cor-w) - 40px)); }
+/* ══ v10.2 ═══════════════════════════════════════════════════════════ */
+/* Atalhos do trilho e balão do modo de tela: só existem no layout deitado */
+.nav-extra { display: none; }
+.nav-item { position: relative; }
+.nav-badge { position: absolute; top: 3px; left: calc(50% + 5px); min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: #ffb21f; color: #1f2d44;
+  font: 800 10.5px/17px Inter, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--sup); }
+.nav-badge.vencido { background: var(--perigo); color: #fff; }
+.nav-item span small { display: block; font-size: 9.5px; font-weight: 600; color: var(--txt3); }
+.tela-pop { width: min(320px, calc(100vw - 24px)); }
+.tela-pop .tela-ops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tela-pop .tela-ops button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 4px 8px; font-size: 12.5px; border: 2px solid transparent; }
+.tela-pop .tela-ops button svg { width: 26px; height: 26px; color: var(--txt2); }
+.tela-pop .tela-ops button.ativo { border-color: var(--acento); background: var(--acento-suave); }
+.tela-pop .tela-ops button.ativo svg { color: var(--acento); }
+.tela-pop .tela-ops button[disabled] { opacity: .45; cursor: not-allowed; }
+.tela-pop > small { display: block; margin-top: 8px; color: var(--txt3); font-size: 11.5px; line-height: 1.35; }
+
+/* Layout deitado (16:9, 16:10, 4:3: tablets, multimídias Android, PC, celular deitado). Classe .largo no <html>, posta pelo app
+   (automática pelo formato da tela ou fixa em Configurações → Disposição da tela).
+   ┌──────────────── painel de instrumentos (de ponta a ponta, mais baixo) ────────────────┐
+   │ trilho │ área dos menus (60%): painel da zona, personalizar, formulários │ palco 3D (40%) │
+   └────────┴─────────────────────────────────────────────────────────────────┴────────────────┘
+   O palco 3D tem o menu de regiões, os subitens e os botões de câmera/filtro; o carro se enquadra só nele. */
+:root.largo { --nav-h: 0px; --trilho: 92px; --col3d: clamp(340px, 40vw, 720px); --esq-l: max(12px, env(safe-area-inset-left)); --dir-l: max(12px, env(safe-area-inset-right));
+  --topo-l: calc(max(12px, env(safe-area-inset-top)) + 46px + 10px + var(--extra-topo, 0px)); --area-esq: calc(var(--esq-l) + var(--trilho) + 10px); }
+/* painel de instrumentos: de ponta a ponta e mais baixo */
+.largo .barra { left: var(--esq-l); right: var(--dir-l); }
+.largo .cluster { flex: 1 1 auto; max-width: none; flex-wrap: nowrap; min-height: 46px; padding: 3px 8px 3px 5px; border-radius: 16px; gap: 4px 6px; }
+.largo .odometro, .largo .consumo { height: 38px; }
+.largo .bomba-btn { width: 36px; height: 36px; border-radius: 11px; }
+.largo .luzes { flex: 1 1 auto; min-width: 0; min-height: 38px; }
+.largo .luz { width: 31px; height: 31px; } .largo .luz svg { width: 21px; height: 21px; }
+.largo .barra-dir .ico { width: 44px; height: 44px; }
+
+/* trilho à esquerda: catálogo, manual, livro, atalhos, modo de tela e o + embaixo */
+.largo .nav-inf { top: var(--topo-l); bottom: max(12px, env(safe-area-inset-bottom)); left: var(--esq-l); right: auto; width: var(--trilho); max-width: none; height: auto; margin: 0;
+  flex-direction: column; align-items: stretch; gap: 2px; padding: 8px 6px 10px; border-radius: 22px; box-shadow: var(--sombra); }
+.largo body.com-painel .nav-inf { right: auto; }
+.largo .nav-item { flex: none; width: 100%; min-width: 0; padding: 8px 2px 7px; font-size: 10.5px; }
+.largo .nav-item span { white-space: normal; text-align: center; line-height: 1.15; }
+.largo .nav-extra { display: flex; flex-direction: column; gap: 2px; flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.largo .nav-extra::-webkit-scrollbar { display: none; }
+.largo .nav-sec { display: block; margin: 4px 8px 0; padding: 7px 0 1px; border-top: 1px solid var(--borda); text-align: center;
+  font-size: 9px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--txt3); }
+.largo .fab-area { margin: auto 0 0; padding-top: 6px; align-self: center; }
+.largo .fab { width: 58px; height: 58px; box-shadow: 0 10px 24px rgba(47, 125, 255, .42), 0 2px 6px rgba(0, 0, 0, .18); }
+.largo .fab[aria-expanded="true"] { box-shadow: 0 10px 24px rgba(0, 0, 0, .4); }
+.largo .nav-inf .manual-conf { left: calc(100% + 12px); bottom: auto; top: 0; }   /* top exato vem do JS (altura do botão) */
+
+/* botão + em leque: arco de 90° (para cima e para a direita), centrado no botão; Abastecimento no alto, Ganhos ao lado */
+.largo .fab-menu { position: absolute; left: 50%; bottom: 50%; right: auto; width: 0; height: 0; display: block; --R: 168px; }
+.largo .fab-menu::before { content: ''; position: absolute; left: calc(-1 * var(--R)); bottom: calc(-1 * var(--R)); width: calc(2 * var(--R)); height: calc(2 * var(--R));
+  box-sizing: border-box; border-radius: 50%; border: 1.5px dashed rgba(255, 255, 255, .3); clip-path: inset(0 0 50% 50%); pointer-events: none; animation: fade .3s; }
+.largo .fab-op { position: absolute; left: calc(var(--R) * var(--cx)); bottom: calc(var(--R) * var(--sy)); transform: translate(-24px, 50%);
+  flex-direction: row-reverse; gap: 10px; animation-name: fabArco; animation-duration: .32s; }
+.largo .fab-op span { padding: 7px 12px; font-size: 13.5px; }
+.largo .op-abast { --cx: .5; --sy: .866; }         /* 60° (não encosta no trilho) */
+.largo .op-servico { --cx: .866; --sy: .5; }        /* 30° */
+.largo .op-ganhos { --cx: 1; --sy: 0; }             /* 0° */
+@keyframes fabArco { from { opacity: 0; left: 0; bottom: 0; transform: translate(-24px, 50%) scale(.4); } }
+/* com o + aberto: escurece a área dos menus e deixa o carro à vista (o palco fica só levemente apagado) */
+.largo .fab-fundo { -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: linear-gradient(90deg, rgba(8, 11, 16, .62) calc(100% - var(--col3d)), rgba(8, 11, 16, .16) calc(100% - var(--col3d))); }
+.largo body.fab-aberto :is(.carrossel, .chips, .filtro) { opacity: 1; }
+
+/* palco 3D (coluna da direita): menu de regiões e subitens no alto, câmera e filtro embaixo */
+.largo .carrossel, .largo body.com-painel .carrossel { top: var(--topo-l); left: auto; right: var(--dir-l); transform: none; width: calc(var(--col3d) - 12px); }
+.largo .chips, .largo body.com-painel .chips { top: var(--chips-top, 150px); left: auto; right: var(--dir-l); width: calc(var(--col3d) - 12px); max-width: none; margin: 0;
+  flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 6px; padding: 0 6px; overflow: visible; touch-action: auto; cursor: auto; scroll-snap-type: none;
+  -webkit-mask-image: none; mask-image: none; }
+.largo body.com-painel .chips:not(.vazio) { display: flex; }
+.largo .chips button { margin: 0; font-size: 14px; padding: 7px 12px 6px; }
+.largo .filtro, .largo body.com-painel .filtro { left: auto; right: var(--dir-l); bottom: max(14px, env(safe-area-inset-bottom)); align-items: flex-end; }
+.largo .filtro-lista { transform-origin: bottom right; }
+.largo body.com-painel .filtro-lista { max-height: calc(100dvh - 170px); }
+.largo .cam-reset { width: 42px; height: 42px; margin: 0 2px 0 0; }
+.largo .dica { left: var(--area-esq); right: auto; transform: none; bottom: 16px; max-width: calc(100vw - var(--col3d) - var(--trilho) - 60px); white-space: normal; border-radius: 14px; }
+.largo .toast { left: calc(100vw - var(--col3d) / 2 - 6px); bottom: 24px; }
+
+/* painel da zona: na área dos menus (entre o trilho e o palco), da altura toda */
+.largo .painel, .largo .painel.cheio { top: var(--topo-l); bottom: max(12px, env(safe-area-inset-bottom)); left: var(--area-esq); right: calc(var(--col3d) + 8px);
+  width: auto; height: auto; border-radius: 18px; padding-bottom: 0; animation: entraEsq .28s cubic-bezier(.2, .8, .2, 1); }
+@keyframes entraEsq { from { transform: translateX(-24px); opacity: 0; } }
+.largo .alca { display: none; }
+.largo .p-topo { padding-top: 14px; }
+
+/* personalizar: o painel e os balões (cor, aerofólio) ficam na área dos menus; o carro, no palco */
+.largo .perso-lista { left: var(--esq-l); right: calc(var(--col3d) + 8px); bottom: max(14px, env(safe-area-inset-bottom)); width: auto; max-width: 460px; margin: 0 auto;
+  border-radius: 22px; padding-bottom: 6px; box-shadow: var(--sombra); }
+.largo .cor-pop { left: var(--esq-l); right: calc(var(--col3d) + 8px); top: auto; bottom: calc(var(--perso-topo, 220px) + 12px); width: auto; max-width: 440px; margin: 0 auto; }
+
+/* formulários e avisos (tablets e multimídias): abrem na área dos menus; o palco fica só levemente apagado */
+@media (min-height: 441px) {
+  .largo .modal { padding-left: var(--area-esq); padding-right: calc(var(--col3d) + 8px);
+    background: linear-gradient(90deg, rgba(10, 12, 15, .5) calc(100% - var(--col3d)), rgba(10, 12, 15, .14) calc(100% - var(--col3d))); }
+}
+/* tela deitada mais baixa (multimídia de 600 px): atalhos sem título, itens mais justos */
+@media (max-height: 620px) {
+  .largo .nav-sec { height: 0; padding: 0; margin: 4px 10px; font-size: 0; }
+  .largo .nav-item { padding: 6px 2px 5px; }
+}
+/* celular deitado: trilho só com ícones, + menor, leque menor; o modo de tela fica em Configurações */
+@media (max-height: 440px) {
+  :root.largo { --trilho: 60px; }
+  .largo .nav-item span { display: none; }
+  .largo .nav-item { padding: 7px 2px; }
+  .largo .nav-badge { left: calc(50% + 3px); top: 1px; }
+  .largo .nav-tela { display: none; }
+  .largo .fab { width: 48px; height: 48px; }
+  .largo .fab-menu { --R: 140px; }
+  .largo .chips button { font-size: 13px; padding: 5px 10px 4px; }
+  .largo .car-pista { height: 46px; } .largo .car-vizinho { line-height: 46px; }
+  .largo .car-titulo b { font-size: 22px; }
+  .largo .cor-roda { width: 100px; height: 100px; }
 }
