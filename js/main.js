@@ -163,6 +163,11 @@ const urlManual = pagina => {
 // Novidades de cada versão (a primeira da lista é a atual). Aparece em Configurações → Novidades e abre
 // sozinha na primeira vez que o app é aberto numa versão nova. Para publicar uma versão: acrescente no topo.
 const NOVIDADES = [
+  { versao: '10.4', data: '01/12/2026', titulo: 'Resumo com o último serviço e filtro ao lado do carro', itens: [
+    'Tela deitada: o resumo mostra o último serviço (o que foi feito, km, valor e oficina) ao lado do último abastecimento. Os avisos continuam nas luzes do painel e no contador do trilho.',
+    'Cada cartão do resumo tem um ícone antes do título (bomba = abastecimento, chave = serviço).',
+    'Tela deitada: a lista do filtro (Geral, Carroceria, Mecânica…) abre em duas colunas na área da esquerda e não cobre mais o carro.',
+  ] },
   { versao: '10.3', data: '01/12/2026', titulo: 'Resumo e Livro de bordo na tela deitada', itens: [
     'Tela deitada: com nada aberto, a área da esquerda mostra os próximos cuidados e o último abastecimento (toque para abrir).',
     'Livro de bordo abre na área da esquerda, com o carro à vista no palco; em Despesas, a pizza fica ao lado da legenda.',
@@ -634,43 +639,40 @@ const acaoAlerta = l => ({ doc: `data-doc="${l.doc}"`, km: 'data-acao="atualizar
 const carimboAlerta = l => ({ km: '<span class="carimbo proximo"><b>Atualizar</b></span>', backup: '<span class="carimbo proximo"><b>Fazer</b></span>' }[l.tipo]
   || (l.tipo === 'doc' ? carimboDoc(l.status) : carimbo(l.status)));
 
-// ── v10.3 (L15): resumo na área dos menus da tela deitada, enquanto nada está aberto ──
-// Dois cartões curtos: próximos cuidados (alertas; sem alertas, as próximas manutenções em dia) e último abastecimento.
-// Só aparece com a classe .largo; o CSS o esconde quando abre painel, personalizar, + ou um balão do trilho.
+// ── Resumo na área dos menus da tela deitada, enquanto nada está aberto ──
+// v10.3 (L15): dois cartões curtos. v10.4: "Próximos cuidados" saiu (repetia as luzes do painel e o contador do trilho);
+// no lugar entrou o último serviço, que faz par com o último abastecimento (oficina e posto). Cada cartão tem um ícone
+// antes do título, para ser reconhecido de relance. O CSS esconde o resumo quando abre painel, personalizar, +, filtro ou balão do trilho.
 const nDias = n => `${n} dia${n === 1 ? '' : 's'}`;
-function curtoAlerta(l) {
-  switch (l.tipo) {
-    case 'doc': return l.dias < 0 ? 'vencido' : l.dias === 0 ? 'hoje' : `em ${nDias(l.dias)}`;
-    case 'km': return l.dias >= 999 ? 'sem leitura' : `há ${nDias(l.dias)}`;
-    case 'backup': return 'pendente';
-    case 'calib': return l.dias === null ? 'sem registro' : `há ${nDias(l.dias)}`;
-  }
-  if (l.status === 'sem-registro') return 'sem registro';
-  if ((l.faltaKm ?? 1) <= 0 || (l.faltaDias ?? 1) <= 0) return 'vencido';
-  return l.faltaDias !== null && (l.faltaKm === null || l.faltaDias <= 30) ? `em ${nDias(l.faltaDias)}` : `em ${D.km(l.faltaKm)}`;
-}
+const haQuanto = d => (d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${nDias(d)}`);
 function renderResumo() {
   const el = $('#resumo'); if (!el) return;
-  const al = alertas(), prox = al.slice(0, 4);
-  if (prox.length < 3) {   // poucos alertas: completa com as manutenções em dia que vencem primeiro (km convertidos em dias pelo ritmo de uso)
-    const ritmo = ritmoKmDia(), quando = l => Math.min(l.faltaDias ?? 1e9, l.faltaKm !== null ? l.faltaKm / ritmo : 1e9);
-    prox.push(...D.lembretes().filter(l => l.status === 'ok').map(l => ({ ...l, tipo: 'lembrete' })).sort((a, b) => quando(a) - quando(b)).slice(0, 3 - prox.length));
-  }
-  const venc = al.some(l => l.status === 'vencido'), nAl = al.filter(l => l.status === 'vencido' || l.status === 'proximo').length;   // mesmo número do trilho
-  const cuidados = `<div class="rs-card">
-      <button class="rs-cab" data-acao="alertas" title="Abrir o painel de alertas"><span>Próximos cuidados</span>${nAl ? `<b class="rs-n ${venc ? 'vencido' : ''}">${nAl}</b>` : ''}<i>›</i></button>
-      ${prox.map(l => `<button class="rs-item" ${acaoAlerta(l)}><span class="luz luz-${l.status}">${iconeAlerta(l)}</span><b>${esc(l.nome)}</b><small class="rs-${l.status}">${curtoAlerta(l)}</small></button>`).join('')
-        || `<p class="rs-vazio">${ICO.ok} Tudo em dia</p>`}
-    </div>`;
+  const r = D.registrosOrdenados()[0];
+  let servico;
+  if (r) {
+    // etiquetas (uma linha): os serviços marcados, sem o verbo ("Inspeção do óleo do câmbio" → "Óleo do câmbio"); sem nenhum, a região do carro
+    const curto = s => s.replace(/^(troca|inspeção|verificação|substituição|rodízio|limpeza)\s+(d[oa]s?|de)\s+/i, '').replace(/^./, c => c.toUpperCase());
+    const nomes = Object.fromEntries(D.lembretes().map(l => [l.id, l.nome])), sv = (r.servicos || []).map(id => nomes[id]).filter(Boolean).map(curto);
+    const etiq = sv.length ? [...sv.slice(0, 2), ...(sv.length > 2 ? [`+${sv.length - 2}`] : [])] : [ZONA_POR_ID[r.zona]?.nome].filter(Boolean);
+    const total = D.totalRegistro(r);
+    servico = `<button class="rs-card rs-servico" data-livro="historico" title="Abrir o histórico">
+      <span class="rs-cab"><span class="rs-ico sv">${ICO.chave}</span><span>Serviço</span><small>${haQuanto(diasDesde(r.data))}</small><i>›</i></span>
+      <span class="rs-tit">${esc(r.titulo || TIPOS[r.tipo] || 'Serviço')}</span>
+      <span class="rs-meta">${[+r.km ? D.km(r.km) : '', total ? D.brl(total) : '', esc(r.oficina || '')].filter(Boolean).join(' · ')}</span>
+      ${etiq.length ? `<span class="rs-etiq">${etiq.map(t => `<span${/^\+\d/.test(t) ? ' class="mais"' : ''}>${esc(t)}</span>`).join('')}</span>` : ''}
+    </button>`;
+  } else servico = `<button class="rs-card rs-servico" data-acao="novo-registro" title="Anotar serviço">
+      <span class="rs-cab"><span class="rs-ico sv">${ICO.chave}</span><span>Serviço</span><i class="rs-mais">${ICO.mais}</i></span>
+      <small class="rs-vazio">Nenhum anotado · toque para anotar</small></button>`;
   const a = D.abastecimentosOrdenados()[0], n = a && nivelBomba(), d = a && diasDesde(a.data);
   const resta = n ? Math.max(0, n.autonomia - n.km) : 0;
   const abast = `<button class="rs-card rs-abast" data-acao="abastecer" title="Registrar abastecimento">
-      <span class="rs-cab"><span>Último abastecimento</span>${a ? `<small>${d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${nDias(d)}`}</small>` : ''}<i class="rs-mais">${ICO.mais}</i></span>
+      <span class="rs-cab"><span class="rs-ico ab">${ICO.bomba}</span><span>Abastecimento</span>${a ? `<small>${haQuanto(d)}</small>` : ''}<i class="rs-mais">${ICO.mais}</i></span>
       ${a ? `<span class="rs-val"><b>${D.brl(+a.total || 0)}</b><small><i style="background:${COMB_POR_ID[a.combustivel]?.cor || '#888'}" title="${COMB_POR_ID[a.combustivel]?.nome || ''}"></i>${fmt(+a.litros || 0, 1)} L · R$ ${fmt(+a.preco || 0, 2)}/L</small></span>
         ${n ? `<span class="rs-tanque nivel-${n.nivel}"><i style="width:${Math.round(resta / n.autonomia * 100)}%"></i></span><small class="rs-aut">≈ ${D.km(resta)} de autonomia</small>` : ''}`
       : '<small class="rs-vazio">Nenhum anotado · toque para registrar</small>'}
     </button>`;
-  el.innerHTML = cuidados + abast;
+  el.innerHTML = servico + abast;
 }
 
 // Painel de alertas (fora do livro): mesmo visual do hodômetro escolhido, com luzes e carimbos
