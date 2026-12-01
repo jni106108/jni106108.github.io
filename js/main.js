@@ -169,6 +169,14 @@ const urlManual = pagina => {
 // Novidades de cada versão (a primeira da lista é a atual). Aparece em Configurações → Novidades e abre
 // sozinha na primeira vez que o app é aberto numa versão nova. Para publicar uma versão: acrescente no topo.
 const NOVIDADES = [
+  { versao: '10.7', data: '01/12/2026', titulo: 'Barra nova, Personalizar e enquadramento', itens: [
+    'Barra (em pé) e trilho (deitado) iguais: Livro de bordo, Alertas, + no centro, Personalizar e Mais.',
+    '“Mais” reúne catálogo, manual, despesas, relatório em PDF, planilha, backup, disposição da tela e configurações.',
+    'Personalizar em pé: todas as opções à vista; se a tela for estreita, uma seta indica que há mais para o lado.',
+    'Personalizar deitado: lista vertical à esquerda e a escolha aberta ao lado.',
+    'O carro inteiro aparece maior, enquadrado pela silhueta real.',
+    '“Voltar à vista da zona” não afasta mais a câmera a cada toque.',
+  ] },
   { versao: '10.6', data: '01/12/2026', titulo: 'Subitens com ícones e abastecimento na tela deitada', itens: [
     'As partes de cada região (portas, para-lamas, retrovisores…) viraram uma barra de botões com ícone e nome curto, sem abreviar e sem cortar.',
     'Tela deitada: o abastecimento mostra os campos em duas colunas e cabe sem rolar.',
@@ -356,7 +364,7 @@ async function iniciar() {
   aplicarModoTela(); $('#nav-tela-modo').textContent = { empe: 'em pé', deitado: 'fixa' }[cfg().modoTela] || 'auto';
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarTema);
   carro.setPersonalizacao(cfg());   // aerofólio e cor das rodas (aplicados quando o modelo terminar de carregar)
-  $('#manual-abrir').href = urlManual(6);   // o manual abre só depois da confirmação
+  $('#mais-manual').href = urlManual(6);   // v10.7: o manual abre pelo "Mais" (já é uma escolha deliberada, sem confirmação)
   montarOdometro();
   new ResizeObserver(ajustarCluster).observe($('#cluster'));
   await carro.pronto;
@@ -915,7 +923,7 @@ window.addEventListener('resize', () => {
   if (!carro) return;
   if (aplicarModoTela()) { renderChips(); ajustarCluster(); }   // girou a tela: troca entre o layout em pé e o deitado
   ajustarChips(); ajustarTitulo(); ajustarMargem(); posicionarCalib(); bordasChips();
-  if (ui.perso) { posicionarFlut(); desenharRoda(); }
+  if (ui.perso) { posicionarFlut(); desenharRoda(); setasPerso(); }
   // girou a tela (ou mudou o tamanho da janela): reenquadra a região para a nova área livre
   clearTimeout(ajustarMargem.t);
   ajustarMargem.t = setTimeout(() => {
@@ -1675,8 +1683,9 @@ function buscaCatalogo(q) {
 }
 
 // ── Menus suspensos: hodômetro (para baixo), filtro e manual (para cima) e o botão + (lançamentos rápidos) ──
-const MENUS = { filtro: ['#filtro-lista', '.filtro-btn'], odo: ['#odo-pop', null], manual: ['#manual-conf', '[data-acao="manual"]'], fab: ['#fab-menu', '.fab'], calib: ['#calib-pop', null],
-  tela: ['#tela-pop', '[data-acao="tela"]'] };
+// v10.7: "Mais" (pouco usados) e o modo de tela abrem a partir do botão Mais: em pé, acima da barra; deitado, à direita do trilho
+const MENUS = { filtro: ['#filtro-lista', '.filtro-btn'], odo: ['#odo-pop', null], mais: ['#mais-pop', '[data-acao="mais"]'], fab: ['#fab-menu', '.fab'], calib: ['#calib-pop', null],
+  tela: ['#tela-pop', '[data-acao="mais"]'] };
 const menuAberto = () => Object.values(MENUS).some(([l]) => !$(l).hidden);
 function alternarMenu(qual) {
   const [lista, botao] = MENUS[qual], abrir = $(lista).hidden;
@@ -1684,14 +1693,16 @@ function alternarMenu(qual) {
   if (!abrir) return;
   $(lista).hidden = false;
   if (botao) $(botao).setAttribute('aria-expanded', 'true');
-  if (qual === 'filtro' || qual === 'manual') document.body.classList.add('filtro-aberto');
+  if (qual === 'filtro' || qual === 'mais' || qual === 'tela') document.body.classList.add('filtro-aberto');
   if (qual === 'filtro') expandirFiltro(true);
-  // tela larga: o balão do manual abre ao lado do botão, à direita do menu vertical
-  if (qual === 'manual') $('#manual-conf').style.top = telaLarga() ? $('[data-acao="manual"]').offsetTop + 'px' : '';
-  if (qual === 'tela') {   // v10.2: balão do modo de tela, à direita do botão (que pode estar rolado dentro dos atalhos)
-    renderTelaPop();
-    const nav = $('#nav-inf').getBoundingClientRect(), b = $('[data-acao="tela"]').getBoundingClientRect(), pop = $('#tela-pop');
-    pop.style.top = Math.max(0, Math.min(b.top - nav.top, window.innerHeight - nav.top - pop.offsetHeight - 12)) + 'px';
+  if (qual === 'tela') renderTelaPop();
+  if (qual === 'mais' || qual === 'tela') {   // deitado: alinhado ao botão Mais, sem passar da parte de baixo da tela
+    const pop = $(lista);
+    if (!telaLarga()) pop.style.top = '';
+    else {
+      const nav = $('#nav-inf').getBoundingClientRect(), b = $('[data-acao="mais"]').getBoundingClientRect();
+      pop.style.top = Math.max(0, Math.min(b.top + b.height / 2 - pop.offsetHeight / 2 - nav.top, window.innerHeight - nav.top - pop.offsetHeight - 12)) + 'px';
+    }
   }
   // botão +: fundo escurecido e o resto da tela some, para o foco ficar na escolha do lançamento
   if (qual === 'fab') { document.body.classList.add('fab-aberto'); $('#fab-fundo').hidden = false; }
@@ -1835,6 +1846,8 @@ function renderPerso() {
     ${sub === 'aerofolio' ? `<div class="perso-flut" data-flut role="radiogroup" aria-label="Aerofólio">${AEROFOLIOS.map(([k, n, v]) => v === null
       ? `<button type="button" class="bloqueado" data-acao="perso-embreve" aria-disabled="true">${ICO.aerofolio}<span>${n}</span><small>em breve</small></button>`
       : `<button type="button" role="radio" aria-checked="${c.aerofolio === v}" class="${c.aerofolio === v ? 'ativo' : ''}" data-perso="aerofolio:${v}">${ICO.aerofolio}<span>${n}</span>${c.aerofolio === v ? ICO.check : ''}</button>`).join('')}</div>` : ''}
+    <div class="perso-car">
+    <button class="pc-seta esq" data-acao="perso-rolar" data-dir="-1" aria-label="Ver as opções anteriores" hidden>${ICO.voltar}</button>
     <div class="perso-carrossel">
       ${item({ s: 'cor', ico: `${ICO.paleta}<i class="pi-cor" style="background:${corAtual}"></i>`, nome: 'Cor', estado: c.corPerso ? c.corPerso.toUpperCase() : 'Fábrica' })}
       ${item({ s: 'aerofolio', ico: ICO.aerofolio, nome: 'Aerofólio', estado: c.aerofolio ? 'GT' : 'Sem' })}
@@ -1842,13 +1855,26 @@ function renderPerso() {
       ${item({ s: 'rodas', ico: `${ICO.roda}<i class="pi-cor" style="background:${cor[2] || cor[0]}"></i>`, nome: 'Rodas', estado: cor[1].replace(' (prata)', '') })}
       ${item({ s: 'pneus', ico: ICO.pneu, nome: 'Pneus', estado: (c.pneu || null) === (c.pneuTras || null) ? fmtMedida(c.pneu || PNEU_ORIGINAL) : 'Frente ≠ trás' })}
       <button class="perso-item bloqueado" data-acao="perso-mais" aria-disabled="true" title="Personalizar mais peças: em breve"><span class="pi-ico">${ICO.cadeado}</span><b>Mais peças</b><small>em breve</small></button>
+    </div>
+    <button class="pc-seta dir" data-acao="perso-rolar" data-dir="1" aria-label="Ver mais opções" hidden><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>`;
+  // v10.7: em pé as opções dividem a largura; se ainda assim não couberem (tela estreita ou opções novas),
+  // aparecem setas nas pontas indicando que há mais para o lado
+  const car = $('#perso-lista .perso-carrossel');
+  car.addEventListener('scroll', setasPerso, { passive: true });
+  requestAnimationFrame(setasPerso);
   posicionarFlut();
   // balão da cor: montado ao abrir a opção e desmontado ao fechar (enquanto aberto, a roda de cores não é redesenhada)
   const pop = $('#cor-pop');
   document.body.classList.toggle('cor-aberta', sub === 'cor');   // deitado: o painel de baixo vai para a direita do balão
   if (sub === 'cor') { if (!pop.childElementCount) montarCorPop(); pop.hidden = false; posicionarFlut(); posicionarCorPop(); }
   else if (!pop.hidden) { pop.hidden = true; pop.innerHTML = ''; }
+}
+function setasPerso() {
+  const car = $('#perso-lista .perso-carrossel'); if (!car) return;
+  const vert = telaLarga(), mais = car.scrollWidth - car.clientWidth > 2;
+  $('#perso-lista .pc-seta.esq').hidden = vert || !mais || car.scrollLeft < 4;
+  $('#perso-lista .pc-seta.dir').hidden = vert || !mais || car.scrollLeft + car.clientWidth >= car.scrollWidth - 4;
 }
 // menu vertical do aerofólio: logo acima do item, com a setinha apontando para ele
 function posicionarFlut() {
@@ -2580,7 +2606,7 @@ const rolarPainel = y => { const c = $('#painel .p-corpo'); if (c) c.scrollTop =
 function onClique(e) {
   const calibAberto = !$('#calib-pop').hidden;   // tocar de novo na luz fecha o cartão
   // clique fora dos menus suspensos fecha-os (uma opção do botão + também fecha, depois de escolhida)
-  if ((!e.target.closest('#filtro, #odo-caixa, #nav-inf, #calib-pop') || e.target.closest('#fab-menu [data-acao]')) && menuAberto()) fecharMenus();
+  if ((!e.target.closest('#filtro, #odo-caixa, #nav-inf, #calib-pop') || e.target.closest('#fab-menu [data-acao], #mais-pop [data-acao], #mais-pop [data-livro]')) && menuAberto()) fecharMenus();
   if ($('#menu-reg') && !e.target.closest('#menu-reg') && !e.target.closest('[data-item]')) fecharMenuRegistro();
   if ($('#menu-desp') && !e.target.closest('#menu-desp, [data-acao="desp-menu"]')) fecharMenuRegistro();
   const t = e.target.closest('[data-passo],[data-acao],[data-aba],[data-grupo],[data-esq],[data-peca],[data-filtro],[data-livro],[data-item],[data-ano],[data-balao],[data-cfg],[data-bico],[data-doc],[data-ver-foto],[data-rmfoto],[data-pino],[data-zona],[data-editar],[data-trocar],[data-servico],[data-copiar],[data-rmpeca],[data-sugpeca],[data-cor],[data-sec],[data-rev],[data-fatia],[data-desp-op],[data-perso],[data-pag],[data-calib-dias],[data-pneu-op],[data-pneu-eixo]');
@@ -2761,7 +2787,8 @@ function onClique(e) {
     case 'camera-zona':   // volta ao enquadramento da peça aberta ou da região do menu
       fecharMenus();
       return ui.zona ? carro.reenquadrarSelecao() : carro.setRegiao(zonasRegiao(), regiaoAtual());
-    case 'manual': return alternarMenu('manual');
+    case 'mais': return alternarMenu('mais');
+    case 'perso-rolar': { const car = $('#perso-lista .perso-carrossel'); car.scrollBy({ left: +ds.dir * car.clientWidth * 0.7, behavior: 'smooth' }); return; }
     case 'tela': return alternarMenu('tela');
     case 'manual-abrir': return fecharMenus();   // o link abre o PDF em outra aba
     case 'fechar-menus': return fecharMenus();

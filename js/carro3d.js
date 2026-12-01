@@ -900,8 +900,15 @@ export class Carro3D {
   // Enquadra a peça clicada (não o meio da zona): roda dianteira esquerda → câmera na frente-esquerda
   _focar(id, inst) {
     const z = this.zonas[id]; if (!z) return;
-    const b = new THREE.Box3(); this._malhasDe(id, inst).forEach(m => b.expandByObject(m));
-    if (b.isEmpty()) return;
+    // v10.7: a caixa da peça é medida uma vez, em repouso. Ao selecionar, portas, capô e tampa abrem e a caixa cresce;
+    // medir de novo no "voltar à vista da zona" afastava a câmera um pouco a cada toque.
+    const chave = id + '|' + (inst ?? ''), cache = (this._caixasFoco ||= {});
+    let b = cache[chave];
+    if (!b) {
+      b = new THREE.Box3(); this._malhasDe(id, inst).forEach(m => b.expandByObject(m));
+      if (b.isEmpty()) return;
+      cache[chave] = b;
+    }
     const c = b.getCenter(new V3()), tam = b.getSize(new V3()).length();
     const dir = new V3(...(this.vistas?.[id] || [1, 0.6, 1]));
     if (Math.abs(c.z) > 0.25) dir.z = Math.sign(c.z) * Math.max(Math.abs(dir.z), 0.5);
@@ -913,19 +920,40 @@ export class Carro3D {
   }
   // v10: distância para a caixa caber na área livre da tela (fora dos menus e do painel), ocupando `preench` dela.
   // Projeta os 8 cantos da caixa na câmera que olha de `dir` para `alvo` e pega a distância mínima em que todos cabem.
-  _distParaCaber(caixa, alvo, dir, preench = 0.88) {
+  // v10.7: `pontos` (opcional) = pontos da superfície no lugar dos 8 cantos da caixa. Os cantos da caixa ficam fora da silhueta
+  // (teto mais estreito que a carroceria, cantos arredondados), o que deixava o carro inteiro longe e com sobra nas laterais.
+  _distParaCaber(caixa, alvo, dir, preench = 0.88, pontos = null) {
     const m = this._margem || { direita: 0, baixo: 0, topo: 0, esq: 0 }, w = this.container.clientWidth, h = this.container.clientHeight;
     const livreW = Math.max(140, w - m.direita - m.esq), livreH = Math.max(140, h - m.topo - m.baixo);
     const focal = (h / 2) / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const tx = livreW / 2 * preench / focal, ty = livreH / 2 * preench / focal;
     const d = (dir.isVector3 ? dir.clone() : new V3(...dir)).normalize(), frente = d.clone().negate();
     const dirH = new V3().crossVectors(frente, new V3(0, 1, 0)).normalize(), cima = new V3().crossVectors(dirH, frente);
-    let dist = 0;
-    for (const x of [caixa.min.x, caixa.max.x]) for (const y of [caixa.min.y, caixa.max.y]) for (const z of [caixa.min.z, caixa.max.z]) {
-      const c = new V3(x, y, z).sub(alvo), prof = c.dot(d);
+    const pts = pontos || [];
+    if (!pontos) for (const x of [caixa.min.x, caixa.max.x]) for (const y of [caixa.min.y, caixa.max.y]) for (const z of [caixa.min.z, caixa.max.z]) pts.push(new V3(x, y, z));
+    let dist = 0; const c = new V3();
+    for (const p of pts) {
+      c.copy(p).sub(alvo); const prof = c.dot(d);
       dist = Math.max(dist, Math.abs(c.dot(dirH)) / tx + prof, Math.abs(c.dot(cima)) / ty + prof);
     }
     return clamp(dist, this.controles.minDistance, this.controles.maxDistance);
+  }
+  // v10.7: amostra dos vértices das malhas visíveis (~6 mil pontos), em coordenadas do mundo: a silhueta real do carro
+  _pontosCarro() {
+    this.raiz.updateMatrixWorld(true);
+    const malhas = []; let total = 0;
+    this.raiz.traverseVisible(o => { const p = o.isMesh && o.geometry?.attributes?.position; if (p) { malhas.push(o); total += p.count; } });
+    const passo = Math.max(1, Math.floor(total / 6000)), pts = [];
+    for (const m of malhas) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i += passo) pts.push(new V3().fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld)); }
+    return pts;
+  }
+  // Alvo que centraliza a silhueta vista de `dir` (o meio da caixa deixa sobra de um lado quando o carro está de quina)
+  _centrarPontos(pts, alvo, dir) {
+    const d = (dir.isVector3 ? dir.clone() : new V3(...dir)).normalize(), frente = d.clone().negate();
+    const dirH = new V3().crossVectors(frente, new V3(0, 1, 0)).normalize(), cima = new V3().crossVectors(dirH, frente);
+    let h0 = Infinity, h1 = -Infinity, v0 = Infinity, v1 = -Infinity; const c = new V3();
+    for (const p of pts) { c.copy(p).sub(alvo); const a = c.dot(dirH), b = c.dot(cima); h0 = Math.min(h0, a); h1 = Math.max(h1, a); v0 = Math.min(v0, b); v1 = Math.max(v1, b); }
+    return alvo.clone().addScaledVector(dirH, (h0 + h1) / 2).addScaledVector(cima, (v0 + v1) / 2);
   }
   // Caixa das peças de uma região do lado que a câmera vê (lateral direita = só as portas da direita…)
   _caixaZonas(zonas, dir) {
@@ -962,8 +990,13 @@ export class Carro3D {
     // v10: enquadra as peças da região (não o carro inteiro) na área livre da tela, em pé ou deitado
     const caixa = this.caixaCarro && (zonas?.length ? this._caixaZonas(zonas, vista.dir) : this.caixaCarro);
     if (!caixa) return this.irPara(vista.alvo, vista.dir, vista.dist * this._fatorDist(), { duracao: 1.1 });
-    const alvo = caixa.getCenter(new V3()); alvo.y = Math.max(alvo.y, 0.3);
-    this.irPara(alvo, vista.dir, this._distParaCaber(caixa, alvo, vista.dir, zonas?.length ? 0.9 : 0.92), { duracao: 1.1 });
+    let alvo = caixa.getCenter(new V3()); alvo.y = Math.max(alvo.y, 0.3);
+    if (!zonas?.length) {   // v10.7: carro inteiro enquadrado pela silhueta real, centrada na área livre
+      const pts = this._pontosCarro();
+      alvo = this._centrarPontos(pts, alvo, vista.dir);
+      return this.irPara(alvo, vista.dir, this._distParaCaber(caixa, alvo, vista.dir, 0.94, pts), { duracao: 1.1 });
+    }
+    this.irPara(alvo, vista.dir, this._distParaCaber(caixa, alvo, vista.dir, 0.9), { duracao: 1.1 });
   }
 
   // Filtro de camadas: as zonas da lista ficam sólidas e o resto translúcido (null = sem filtro, carro normal).
@@ -1060,6 +1093,7 @@ export class Carro3D {
   setPersonalizacao({ aerofolio = true, corRodas = null, placaDianteira = 'original', pneu = null, pneuTras } = {}) {
     if (pneuTras === undefined) pneuTras = pneu;
     this._perso = { aerofolio, corRodas, placaDianteira, pneu, pneuTras };
+    this._caixasFoco = {};   // aerofólio, placa e pneus mudam o tamanho das peças: mede de novo no próximo foco
     for (const m of this.aerofolios || []) m.visible = aerofolio;
     if (!this.raiz) return;
     const chave = `${pneu || ''}|${pneuTras || ''}`;
