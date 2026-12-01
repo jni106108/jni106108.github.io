@@ -95,46 +95,44 @@
 
   <!-- Barra de navegação inferior: catálogo, livro de bordo, manual e, no canto, o botão + (lançamentos rápidos) -->
   <nav class="nav-inf" id="nav-inf" aria-label="Navegação">
-    <!-- confirmação antes de abrir o manual (PDF em outra aba) -->
-    <div class="manual-conf" id="manual-conf" role="dialog" aria-label="Abrir o manual" hidden>
-      <p><b>Abrir o manual do veículo?</b><small>Manual do proprietário Lancer (PDF) · abre em outra aba</small></p>
-      <div><button data-acao="fechar-menus">Cancelar</button><a class="pri" id="manual-abrir" data-acao="manual-abrir" target="_blank" rel="noopener">Abrir manual</a></div>
+    <!-- v10.7: a mesma barra em pé (embaixo) e deitado (trilho): Livro · Alertas · + (no centro) · Personalizar · Mais.
+         O que é pouco usado (catálogo, manual, despesas, relatório, planilha, backup, tela, configurações) fica no "Mais". -->
+    <div class="manual-conf mais-pop" id="mais-pop" role="menu" aria-label="Mais opções" hidden>
+      <small>Consultar</small>
+      <div class="mais-g">
+        <button role="menuitem" data-acao="catalogo"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg><span>Catálogo de peças</span></button>
+        <a role="menuitem" id="mais-manual" data-acao="manual-abrir" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M9 7h6M9 10.5h6"/></svg><span>Manual do proprietário</span></a>
+        <button role="menuitem" data-livro="despesas"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 2.6A9 9 0 0 1 21.4 9H15z"/></svg><span>Despesas</span></button>
+        <button role="menuitem" data-acao="relatorio"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 15.5h7"/></svg><span>Relatório em PDF</span></button>
+      </div>
+      <small>Dados e app</small>
+      <div class="mais-g">
+        <button role="menuitem" data-acao="exportar-csv"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/></svg><span>Exportar planilha</span></button>
+        <button role="menuitem" data-acao="backup"><svg viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.6A3.8 3.8 0 0 1 17.5 18.5z"/><path d="M12 16v-5.5M9.5 12.5L12 10l2.5 2.5"/></svg><span>Backup</span></button>
+        <button role="menuitem" data-acao="tela"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 9.5v5"/><path d="M15.5 2.5l2 1.5-2 1.5M8.5 21.5l-2-1.5 2-1.5"/></svg><span>Disposição da tela <small id="nav-tela-modo">auto</small></span></button>
+        <button role="menuitem" data-acao="config"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Configurações</span></button>
+      </div>
     </div>
-    <button class="nav-item" data-acao="catalogo" title="Catálogo de peças">
-      <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg><span>Catálogo</span>
-    </button>
-    <!-- v10: Manual no meio e Livro de bordo ao lado do + -->
-    <button class="nav-item" data-acao="manual" aria-expanded="false" aria-controls="manual-conf" title="Manual do proprietário">
-      <svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M9 7h6M9 10.5h6"/></svg><span>Manual</span>
-    </button>
+    <!-- balão do modo de tela (aberto pelo "Mais") -->
+    <div class="manual-conf tela-pop" id="tela-pop" role="dialog" aria-label="Disposição da tela" hidden></div>
     <button class="nav-item" data-acao="livro" title="Livro de bordo (abre na última aba vista)">
       <svg viewBox="0 0 24 24"><path d="M7 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7z"/><path d="M4.5 6.5h4M4.5 10.5h4M4.5 14.5h4M4.5 18.5h4"/><path d="M11.5 8h5M11.5 11.5h5"/></svg><span>Livro de bordo</span>
     </button>
-    <!-- v10.2: atalhos do trilho (só na tela deitada; em pé a barra de baixo já fica cheia) -->
-    <div class="nav-extra" id="nav-extra">
-      <small class="nav-sec">Atalhos</small>
-      <button class="nav-item" data-acao="alertas" title="Painel de alertas">
-        <svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span>Alertas</span><b class="nav-badge" id="nav-alertas-n" hidden></b>
-      </button>
-      <button class="nav-item" data-acao="personalizar" title="Personalizar veículo">
-        <svg viewBox="0 0 24 24" class="ico-perso"><ellipse cx="7" cy="11.2" rx="4.5" ry="1.6"/><path d="M2.5 11.2v8.1c0 .9 2 1.7 4.5 1.7s4.5-.8 4.5-1.7v-8.1"/><path d="M2.9 10.7c.4-3.5 7.8-3.5 8.2 0"/><path d="M9.6 12.7v2.6"/><path d="M14.2 20.05L18.5 8.9A3.4 3.4 0 0 0 20.59 3.08L19.7 5.32 17.47 4.43 18.35 2.2A3.4 3.4 0 0 0 15.9 7.9L11.4 18.95A1.5 1.5 0 0 0 14.2 20.05z"/></svg><span>Personalizar</span>
-      </button>
-      <button class="nav-item" data-livro="despesas" title="Despesas (Livro de bordo)">
-        <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 2.6A9 9 0 0 1 21.4 9H15z"/></svg><span>Despesas</span>
-      </button>
-      <small class="nav-sec nav-tela">Tela</small>
-      <button class="nav-item nav-tela" data-acao="tela" aria-expanded="false" aria-controls="tela-pop" title="Disposição da tela">
-        <svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 9.5v5"/><path d="M15.5 2.5l2 1.5-2 1.5M8.5 21.5l-2-1.5 2-1.5"/></svg><span>Tela <small id="nav-tela-modo">auto</small></span>
-      </button>
-    </div>
-    <!-- balão do modo de tela (abre à direita do botão) -->
-    <div class="manual-conf tela-pop" id="tela-pop" role="dialog" aria-label="Disposição da tela" hidden></div>
+    <button class="nav-item" data-acao="alertas" title="Painel de alertas">
+      <svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span>Alertas</span><b class="nav-badge" id="nav-alertas-n" hidden></b>
+    </button>
     <div class="fab-area">
       <div class="fab-menu" id="fab-menu" role="menu" aria-label="Novo lançamento" hidden></div>
       <button class="fab" data-acao="fab" aria-expanded="false" aria-controls="fab-menu" aria-label="Novo lançamento" title="Novo lançamento">
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       </button>
     </div>
+    <button class="nav-item" data-acao="personalizar" title="Personalizar veículo">
+      <svg viewBox="0 0 24 24" class="ico-perso"><ellipse cx="7" cy="11.2" rx="4.5" ry="1.6"/><path d="M2.5 11.2v8.1c0 .9 2 1.7 4.5 1.7s4.5-.8 4.5-1.7v-8.1"/><path d="M2.9 10.7c.4-3.5 7.8-3.5 8.2 0"/><path d="M9.6 12.7v2.6"/><path d="M14.2 20.05L18.5 8.9A3.4 3.4 0 0 0 20.59 3.08L19.7 5.32 17.47 4.43 18.35 2.2A3.4 3.4 0 0 0 15.9 7.9L11.4 18.95A1.5 1.5 0 0 0 14.2 20.05z"/></svg><span>Personalizar</span>
+    </button>
+    <button class="nav-item" data-acao="mais" aria-expanded="false" aria-controls="mais-pop" title="Mais opções">
+      <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Mais</span>
+    </button>
   </nav>
   <!-- fundo escurecido enquanto o botão + está aberto -->
   <div class="fab-fundo" id="fab-fundo" data-acao="fab-fechar" hidden></div>
