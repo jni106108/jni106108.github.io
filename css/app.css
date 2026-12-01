@@ -1603,3 +1603,61 @@ button.rs-card:hover { border-color: rgba(120, 170, 255, .45); }
 .b-rod { position: sticky; bottom: 0; margin-top: 4px; padding: 10px 12px 12px; z-index: 1;
   background: linear-gradient(90deg, #cfd4d9, #f4f6f8 18%, #ffffff 50%, #eef1f4 82%, #c7ccd2); box-shadow: 0 -8px 14px -10px rgba(0, 0, 0, .25); }
 @media (max-width: 359px) { .b-bico { padding: 5px 6px 5px 4px; gap: 3px; } .b-bico span { font-size: 10px; } }
+
+/* ══ v10.6 ═══════════════════════════════════════════════════════════ */
+/* Abastecimento em tela deitada e baixa (celular deitado, multimídia): duas colunas, sem rolar.
+   Esquerda: visor, bicos e consumo; direita: km, data, posto e tanque; botões embaixo, na largura toda. */
+@media (orientation: landscape) and (max-height: 620px) and (min-width: 600px) {
+  .caixa-bomba { width: min(780px, 100%); }
+  .bomba { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto; column-gap: 4px; }
+  .bomba > .b-cab { grid-column: 1 / -1; padding: 6px 8px 6px 14px; }
+  .bomba > .b-cab .fechar { width: 32px; height: 32px; }
+  .bomba > .b-visor { grid-column: 1; grid-row: 2; margin: 10px 4px 4px 12px; }
+  .bomba > .b-bicos { grid-column: 1; grid-row: 3; padding: 6px 4px 2px 12px; }
+  .bomba > .b-consumo { grid-column: 1; grid-row: 4; align-self: start; margin: 8px 4px 0 12px; }
+  .bomba > .b-extra { grid-column: 2; grid-row: 2 / 5; align-content: start; padding: 10px 12px 2px 4px; }
+  .bomba > .b-rod { grid-column: 1 / -1; grid-row: 5; padding: 8px 12px 10px; }
+  .b-lcd input, .b-lcd output { font-size: 22px; }
+}
+/* Subitens da região: barra de botões com ícone e nome curto, centrada sob o menu de regiões (em pé) ou no palco (deitado).
+   Nada rola e nada é cortado: ajustarChips() diminui a letra ou passa a barra para duas fileiras. A barra entra na margem
+   do carro (ajustarMargem), então o 3D se enquadra abaixo dela. */
+#chips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 96px); gap: 0; width: fit-content; max-width: min(560px, calc(100vw - 24px));
+  left: 0; right: 0; margin: 0 auto; padding: 4px; overflow: visible; touch-action: auto; cursor: auto; scroll-snap-type: none; pointer-events: auto;
+  -webkit-mask-image: none; mask-image: none; border-radius: 16px; background: var(--menu-fundo); border: 1px solid var(--menu-borda);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .16); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+#chips.vazio { display: none; }
+#chips button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; min-width: 0; margin: 0;
+  padding: 7px 4px 6px; border: 0; border-radius: 12px; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--txt2);
+  font: 600 11px/1.15 Inter, sans-serif; text-transform: none; letter-spacing: 0; white-space: normal; animation: fade .3s; }
+#chips button svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; color: var(--txt); }
+#chips button span { display: block; width: 100%; text-align: center; line-height: 1.15; overflow-wrap: normal; word-break: keep-all; hyphens: none; text-wrap: balance; }
+#chips button:hover { background: rgba(127, 127, 127, .1); color: var(--txt); }
+#chips button.on { background: var(--acento); color: #fff; box-shadow: 0 0 12px var(--brilho-acento); }
+#chips button.on svg { color: #fff; }
+#chips button + button::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; border-left: 1px solid var(--menu-borda); }
+#chips button.on::before, #chips button.on + button::before { display: none; }
+#chips.aperta button { padding-inline: 2px; font-size: 10px; }
+#chips.duas { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 96px)); }
+#chips.duas button:nth-child(3n + 1)::before { display: none; }
+/* deitado: centrada no palco (entre o fim da área dos menus e a borda direita) */
+.largo #chips, .largo body.com-painel #chips { left: calc(100vw - var(--col3d)); right: var(--dir-l); width: fit-content; max-width: calc(var(--col3d) - 12px); margin: 0 auto; }
+.largo body.com-painel #chips:not(.vazio) { display: grid; }
+@media (max-width: 760px) { :root:not(.largo) body.com-painel #chips { display: none; } }   /* celular em pé: o painel da zona ocupa a parte de baixo */
+@media (min-width: 761px) { :root:not(.largo) body.com-painel #chips { right: 484px; } }    /* PC em pé: centrada à esquerda do painel */
+@media (max-height: 440px) {   /* celular deitado: ícone menor, botões mais baixos */
+  #chips button { padding: 5px 3px 4px; gap: 2px; font-size: 10.5px; }
+  #chips button svg { width: 20px; height: 20px; }
+}
+
+/* multimídia de 1024 × 600: a área dos menus (~490 px) não comporta as duas colunas; o abastecimento ocupa também o palco */
+@media (orientation: landscape) and (min-height: 441px) and (max-height: 620px) and (max-width: 1199px) {
+  .largo .modal:has(.caixa-bomba) { padding-right: var(--dir-l); background: rgba(10, 12, 15, .5); }
+}
+@media (orientation: landscape) and (max-height: 440px) and (min-width: 600px) {
+  .modal:has(.caixa-bomba) { padding: 6px; }
+  .bomba > .b-visor { gap: 4px; padding: 6px; }
+  .b-lcd input, .b-lcd output { font-size: 20px; }
+  .b-cheio small { display: none; }   /* a explicação volta na tela em pé; aqui fica só o "marcado sozinho" */
+  .b-cheio small:has(em) { display: block; }
+}
