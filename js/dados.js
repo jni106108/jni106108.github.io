@@ -235,13 +235,17 @@ export async function importarJSON(texto) {
   salvar();
 }
 export function exportarCSV() {
-  const linhas = [['data', 'km', 'tipo', 'titulo', 'zona', 'pecas', 'valor_pecas', 'mao_de_obra', 'total', 'oficina', 'obs']];
+  // v10.5: colunas próprias do abastecimento no fim (as 11 primeiras continuam iguais, para planilhas já montadas)
+  const linhas = [['data', 'km', 'tipo', 'titulo', 'zona', 'pecas', 'valor_pecas', 'mao_de_obra', 'total', 'oficina', 'obs',
+    'litros', 'preco_litro', 'combustivel', 'tanque_cheio', 'latitude', 'longitude', 'link_mapa']];
   for (const r of registrosOrdenados()) {
     const vp = (r.pecas || []).reduce((s, p) => s + (+p.preco || 0) * (+p.qtd || 1), 0);
     linhas.push([r.data, r.km, r.tipo, r.titulo, r.zona, (r.pecas || []).map(p => `${p.oem} ${p.desc || ''} x${p.qtd || 1}`).join(' | '), vp.toFixed(2), (+r.maoDeObra || 0).toFixed(2), totalRegistro(r).toFixed(2), r.oficina || '', r.obs || '']);
   }
   for (const a of abastecimentosOrdenados()) {
-    linhas.push([a.data, a.km || '', 'abastecimento', `Abastecimento ${a.combustivel}`, '', `${(+a.litros || 0).toFixed(3)} L a R$ ${(+a.preco || 0).toFixed(3)}/L`, (+a.total || 0).toFixed(2), '0.00', (+a.total || 0).toFixed(2), a.posto || '', '']);
+    linhas.push([a.data, a.km || '', 'abastecimento', `Abastecimento ${a.combustivel}`, '', `${(+a.litros || 0).toFixed(3)} L a R$ ${(+a.preco || 0).toFixed(3)}/L`, (+a.total || 0).toFixed(2), '0.00', (+a.total || 0).toFixed(2), a.posto || '', '',
+      (+a.litros || 0).toFixed(3), (+a.preco || 0).toFixed(3), a.combustivel, a.cheio === false ? 'nao' : 'sim',
+      a.geo ? a.geo.lat : '', a.geo ? a.geo.lng : '', a.geo ? `https://www.google.com/maps/search/?api=1&query=${a.geo.lat},${a.geo.lng}` : '']);
   }
   for (const p of pagamentosOrdenados()) {
     linhas.push([p.data, '', 'documento', `${NOME_DOC[p.doc] || p.doc} ${p.ano || ''}`.trim(), '', '', (+p.valor || 0).toFixed(2), '0.00', (+p.valor || 0).toFixed(2), p.doc === 'seguro' ? estado.documentos.seguro.seguradora || '' : '', '']);

@@ -53,17 +53,23 @@ const CORES_RODAS = [[null, 'Original (prata)', '#a3a9b0'], ['#4a4e54', 'Grafite
 const numero = s => { s = String(s ?? '').trim(); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); return parseFloat(s) || 0; };
 const fmt = (v, casas) => (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 // Campo de dinheiro preenchido da direita para a esquerda (como maquininha): 5 → 0,05 · 50 → 0,50 · 5000 → 50,00.
-// A vírgula se posiciona sozinha; apagar tira o último algarismo. casas = 2 (reais) ou 3 (preço do litro, como na bomba).
+// A vírgula se posiciona sozinha; apagar tira o último algarismo. casas = 2 (reais) ou 'litro' (preço do litro).
+// v10.5: preço do litro com 2 casas (6-1-9 → 6,19); com 4 algarismos que dariam R$ 20/L ou mais, vira 3 casas (6-1-9-9 → 6,199).
+const casasLitro = d => (d.length >= 4 && +d / 100 >= 20 ? 3 : 2);
+const fmtLitro = p => fmt(p, Math.round(+p * 1000) % 10 ? 3 : 2);   // preço do litro: 3 casas só se a terceira existir
 function mascaraMoeda(el, casas) {
+  const litro = casas === 'litro', cs = d => (litro ? casasLitro(d) : casas);
+  const vis = d => (d ? fmt(+d / 10 ** cs(d), cs(d)) : '');
   const aplicar = d => {
-    d = d.replace(/^0+/, '').slice(0, 9);
+    d = d.replace(/^0+/, '').slice(0, litro ? 4 : 9);
     el.dataset.d = d;
-    el.value = d ? fmt(+d / 10 ** casas, casas) : '';
+    el.value = vis(d);
     requestAnimationFrame(() => { try { el.setSelectionRange(el.value.length, el.value.length); } catch {} });
     el.dispatchEvent(new Event('input', { bubbles: true }));   // avisa quem calcula (ex.: litros na bomba)
   };
   el.setAttribute('inputmode', 'numeric');
-  aplicar(el.value ? String(Math.round(numero(el.value) * 10 ** casas)) : '');
+  const v0 = numero(el.value);
+  aplicar(!el.value ? '' : litro ? String(Math.round(v0 * 1000) % 10 ? Math.round(v0 * 1000) : Math.round(v0 * 100)) : String(Math.round(v0 * 10 ** casas)));
   el.addEventListener('beforeinput', e => {
     const t = e.inputType, d = el.dataset.d || '';
     if (t === 'insertText' || t === 'insertReplacementText' || t === 'insertFromPaste') {
@@ -72,7 +78,7 @@ function mascaraMoeda(el, casas) {
   });
   // teclados que não mandam "beforeinput" (alguns Android): refaz a partir do que ficou no campo
   el.addEventListener('input', e => {
-    if (e.isTrusted && el.value !== (el.dataset.d ? fmt(+el.dataset.d / 10 ** casas, casas) : '')) {
+    if (e.isTrusted && el.value !== vis(el.dataset.d || '')) {
       let d = el.value.replace(/\D/g, '').replace(/^0+/, '');
       if (e.inputType?.startsWith('delete') && d === el.dataset.d) d = d.slice(0, -1);
       aplicar(d);
@@ -163,6 +169,14 @@ const urlManual = pagina => {
 // Novidades de cada versão (a primeira da lista é a atual). Aparece em Configurações → Novidades e abre
 // sozinha na primeira vez que o app é aberto numa versão nova. Para publicar uma versão: acrescente no topo.
 const NOVIDADES = [
+  { versao: '10.5', data: '01/12/2026', titulo: 'Abastecimento mais rápido e relatório com postos', itens: [
+    'Abastecimento compacto: cabe na tela sem rolar, e Cancelar/Salvar ficam sempre à vista.',
+    'Ordem nova no visor: valor pago, preço do litro e os litros calculados sozinhos.',
+    'Preço do litro com 2 casas (6,19); para 3 casas, digite os 4 números (6199 → 6,199).',
+    'Bicos em pílulas, com o bico colorido em miniatura.',
+    '“Completei o tanque” começa desmarcado e marca sozinho quando os litros cobrem o que faltava no tanque (você pode mudar).',
+    'Relatório em PDF: tabela de abastecimentos (com link do mapa) e quadro dos postos usados. Planilha com colunas de litros, preço, combustível, tanque cheio e localização.',
+  ] },
   { versao: '10.4', data: '01/12/2026', titulo: 'Resumo com o último serviço e filtro ao lado do carro', itens: [
     'Tela deitada: o resumo mostra o último serviço (o que foi feito, km, valor e oficina) ao lado do último abastecimento. Os avisos continuam nas luzes do painel e no contador do trilho.',
     'Cada cartão do resumo tem um ícone antes do título (bomba = abastecimento, chave = serviço).',
@@ -668,7 +682,7 @@ function renderResumo() {
   const resta = n ? Math.max(0, n.autonomia - n.km) : 0;
   const abast = `<button class="rs-card rs-abast" data-acao="abastecer" title="Registrar abastecimento">
       <span class="rs-cab"><span class="rs-ico ab">${ICO.bomba}</span><span>Abastecimento</span>${a ? `<small>${haQuanto(d)}</small>` : ''}<i class="rs-mais">${ICO.mais}</i></span>
-      ${a ? `<span class="rs-val"><b>${D.brl(+a.total || 0)}</b><small><i style="background:${COMB_POR_ID[a.combustivel]?.cor || '#888'}" title="${COMB_POR_ID[a.combustivel]?.nome || ''}"></i>${fmt(+a.litros || 0, 1)} L · R$ ${fmt(+a.preco || 0, 2)}/L</small></span>
+      ${a ? `<span class="rs-val"><b>${D.brl(+a.total || 0)}</b><small><i style="background:${COMB_POR_ID[a.combustivel]?.cor || '#888'}" title="${COMB_POR_ID[a.combustivel]?.nome || ''}"></i>${fmt(+a.litros || 0, 1)} L · R$ ${fmtLitro(+a.preco || 0)}/L</small></span>
         ${n ? `<span class="rs-tanque nivel-${n.nivel}"><i style="width:${Math.round(resta / n.autonomia * 100)}%"></i></span><small class="rs-aut">≈ ${D.km(resta)} de autonomia</small>` : ''}`
       : '<small class="rs-vazio">Nenhum anotado · toque para registrar</small>'}
     </button>`;
@@ -1326,51 +1340,71 @@ function abrirBomba(a) {
   fecharMenus();
   const ultimo = c => D.abastecimentosOrdenados().find(x => x.combustivel === c);
   const comb = a?.combustivel || D.abastecimentosOrdenados()[0]?.combustivel || 'gasolina';
-  bomba = a ? { ...a, cheio: a.cheio !== false } : { data: D.hoje(), combustivel: comb, total: '', preco: ultimo(comb)?.preco || '', km: '', posto: ultimo(comb)?.posto || '', cheio: true };
+  // v10.5: "Completei o tanque" começa desmarcado num lançamento novo e marca sozinho (cheioAuto) até o usuário mexer nele
+  bomba = a ? { ...a, cheio: a.cheio !== false } : { data: D.hoje(), combustivel: comb, total: '', preco: ultimo(comb)?.preco || '', km: '', posto: ultimo(comb)?.posto || '', cheio: false, cheioAuto: true };
   renderBomba();
 }
+// v10.5: formulário compacto (cabe sem rolar no celular): visor na ordem valor pago → preço do litro → litros (calculado),
+// bicos em pílulas com o bico colorido em miniatura, localização num botão ao lado do posto e botões do rodapé sempre à vista
+const NOME_BICO = { etanol: ['', 'Etanol'], gasolina: ['Gasolina', 'Comum'], premium: ['Gasolina', 'Premium'] };
 function renderBomba() {
   const b = bomba, c = COMB_POR_ID[b.combustivel], novo = !D.getEstado().abastecimentos.some(x => x.id === b.id);
   abrirModal(`<div class="bomba" style="--comb:${c.cor}">
     <div class="b-cab"><span class="b-tit">${ICO.bomba}Abastecimento</span><button class="fechar" data-acao="fechar-modal" title="Fechar">${ICO.x}</button></div>
-    <div class="b-faixa">${esc(c.nome)}</div>
     <div class="b-visor">
-      <label class="b-lin"><span class="b-rot">Total a pagar</span><span class="b-lcd"><em>R$</em><input data-b="total" inputmode="decimal" placeholder="0,00" value="${b.total ? fmt(b.total, 2) : ''}" autocomplete="off"></span></label>
-      <div class="b-lin"><span class="b-rot">Litros</span><span class="b-lcd b-auto"><output data-b-litros>${fmt(litrosBomba(), 3)}</output></span></div>
-      <label class="b-lin"><span class="b-rot">Preço por litro</span><span class="b-lcd"><em>R$</em><input data-b="preco" inputmode="decimal" placeholder="0,000" value="${b.preco ? fmt(b.preco, 3) : ''}" autocomplete="off"></span></label>
+      <label class="b-lin"><span class="b-rot">Valor pago</span><span class="b-lcd"><em>R$</em><input data-b="total" inputmode="decimal" placeholder="0,00" value="${b.total ? fmt(b.total, 2) : ''}" autocomplete="off"></span></label>
+      <label class="b-lin"><span class="b-rot">Preço do litro</span><span class="b-lcd"><em>R$</em><input data-b="preco" inputmode="decimal" placeholder="0,00" value="${b.preco ? fmtLitro(b.preco) : ''}" autocomplete="off"></span></label>
+      <div class="b-lin"><span class="b-rot">Litros</span><span class="b-lcd b-auto"><output data-b-litros>${fmt(litrosBomba(), 2)}</output></span></div>
     </div>
     <div class="b-bicos" role="radiogroup" aria-label="Combustível (bico)">
-      ${COMBUSTIVEIS.map(([k, n, cor]) => `<button role="radio" aria-checked="${k === b.combustivel}" data-bico="${k}" class="b-bico ${k === b.combustivel ? 'ativo' : ''}" style="--cor:${cor}">${BICO_SVG}<span>${n}</span></button>`).join('')}
+      ${COMBUSTIVEIS.map(([k, n, cor]) => `<button role="radio" aria-checked="${k === b.combustivel}" data-bico="${k}" class="b-bico ${k === b.combustivel ? 'ativo' : ''}" style="--cor:${cor}" title="${n}">${BICO_SVG}<span><small>${NOME_BICO[k][0]}</small>${NOME_BICO[k][1]}</span></button>`).join('')}
     </div>
     <div class="b-extra">
       <label>Hodômetro (km)<input data-b="km" type="number" inputmode="numeric" value="${esc(b.km || '')}" placeholder="${esc(D.getEstado().veiculo.km || '')}"></label>
       <label>Data<input data-b="data" type="date" value="${esc(b.data)}"></label>
-      <label class="cheio">Posto (opcional)<input data-b="posto" value="${esc(b.posto || '')}" placeholder="Nome do posto" autocomplete="off"></label>
-      <div class="b-local cheio">${b.geo
-        ? `${ICO.local}<span><b>Localização do posto salva</b><small>precisão de ${fmt(Math.round(b.geo.prec || 0), 0)} m · <a href="https://www.google.com/maps/search/?api=1&query=${b.geo.lat},${b.geo.lng}" target="_blank" rel="noopener">ver no mapa</a></small></span>
-           <button type="button" class="btn" data-acao="geo-remover">Remover</button>`
-        : `<button type="button" class="btn" data-acao="geo-salvar">${ICO.local} Salvar localização do posto</button><small>Usa o GPS agora; faça isso no posto. Fica só neste aparelho.</small>`}</div>
-      <label class="b-cheio cheio"><input type="checkbox" data-bcheio ${b.cheio ? 'checked' : ''}><span><b>Completei o tanque</b><small>Com o tanque cheio e o km informado, o app calcula o consumo (km/L)</small></span></label>
+      <div class="b-posto cheio"><label>Posto (opcional)<input data-b="posto" value="${esc(b.posto || '')}" placeholder="Nome do posto" autocomplete="off"></label>
+        ${b.geo ? '' : `<button type="button" class="b-geo" data-acao="geo-salvar" title="Salvar a localização do posto (GPS; faça isso no posto)" aria-label="Salvar a localização do posto">${ICO.local}</button>`}</div>
+      ${b.geo ? `<div class="b-local cheio">${ICO.local}<span>Localização salva · ±${fmt(Math.round(b.geo.prec || 0), 0)} m · <a href="https://www.google.com/maps/search/?api=1&query=${b.geo.lat},${b.geo.lng}" target="_blank" rel="noopener">ver no mapa</a></span>
+        <button type="button" data-acao="geo-remover">Remover</button></div>` : ''}
+      <label class="b-cheio cheio"><input type="checkbox" data-bcheio ${b.cheio ? 'checked' : ''}><span><b>Completei o tanque</b><small data-bcheio-dica>${dicaCheio()}</small></span></label>
     </div>
     ${(() => { const c = D.consumo(), ult = b.id && c.porId[b.id];
       return c.media ? `<div class="b-consumo">${ICO.hodometro}<span>Consumo médio <b>${fmt(c.media, 1)} km/L</b>${ult ? ` · neste abastecimento <b>${fmt(ult, 1)} km/L</b>` : ''}</span></div>` : ''; })()}
-    ${(() => { const n = novo && nivelBomba();   // explica a cor da bomba do painel
-      return n ? `<div class="b-consumo b-nivel nivel-${n.nivel}"><i></i><span>${esc(textoNivel(n))}</span></div>` : ''; })()}
     <div class="b-rod">${novo ? '' : `<button class="btn perigo" data-acao="item-excluir" data-item="abast:${b.id}">Excluir</button>`}
       <button class="btn" data-acao="fechar-modal">Cancelar</button><button class="btn pri" data-acao="salvar-bomba">${ICO.ok} Salvar abastecimento</button></div>
   </div>`, false, 'caixa-bomba');
   // o visor calcula os litros enquanto se digita
   $('.bomba').addEventListener('input', e => {
-    if (e.target.matches('[data-bcheio]')) { bomba.cheio = e.target.checked; return; }
+    if (e.target.matches('[data-bcheio]')) { bomba.cheio = e.target.checked; bomba.cheioAuto = false; $('[data-bcheio-dica]').innerHTML = dicaCheio(); return; }
     const k = e.target.dataset.b; if (!k) return;
     bomba[k] = k === 'total' || k === 'preco' ? numero(e.target.value) : e.target.value;
-    $('[data-b-litros]').textContent = fmt(litrosBomba(), 3);
+    $('[data-b-litros]').textContent = fmt(litrosBomba(), 2);
+    if (bomba.cheioAuto) { bomba.cheio = tanqueCompletado(); $('[data-bcheio]').checked = bomba.cheio; $('[data-bcheio-dica]').innerHTML = dicaCheio(); }
   });
-  // valores digitados da direita para a esquerda: total em centavos, preço do litro com 3 casas (como no visor da bomba)
+  // valores digitados da direita para a esquerda: total em centavos; preço do litro com 2 casas (ou 3, ver mascaraMoeda)
   mascaraMoeda($('[data-b="total"]'), 2);
-  mascaraMoeda($('[data-b="preco"]'), 3);
+  mascaraMoeda($('[data-b="preco"]'), 'litro');
 }
 const litrosBomba = () => (+bomba.preco > 0 ? +bomba.total / +bomba.preco : 0);
+// v10.5: quanto faltava para encher o tanque = km rodados desde o abastecimento anterior ÷ consumo médio (no máximo o tanque).
+// Sem o km (ou sem abastecimento anterior com km), null. O tanque conta como completado quando os litros cobrem ~90% do que faltava,
+// ou, sem essa estimativa, quando passam de 85% do tanque (~50 L).
+function faltavaNoTanque() {
+  const b = bomba, km = +b.km; if (!km) return null;
+  const ant = D.abastecimentosOrdenados().find(x => x.id !== b.id && +x.km && +x.km < km && x.data <= b.data);
+  if (!ant) return null;
+  const kml = D.consumo().media || KML_PADRAO[b.combustivel] || 10;
+  return Math.min(TANQUE_L, (km - +ant.km) / kml);
+}
+function tanqueCompletado() {
+  const l = litrosBomba(), f = faltavaNoTanque();
+  return l > 0 && (l >= TANQUE_L * 0.85 || (f !== null && f >= 5 && l >= f * 0.9));
+}
+function dicaCheio() {
+  const b = bomba;
+  if (b.cheioAuto && b.cheio) { const f = faltavaNoTanque(); return `<em>Marcado sozinho: ${fmt(litrosBomba(), 0)} L ${f !== null && litrosBomba() < TANQUE_L * 0.85 ? `cobrem o que faltava no tanque (~${fmt(f, 0)} L)` : '≈ o tanque quase todo'}</em>`; }
+  return 'Com o tanque cheio e o km informado, o app calcula o consumo (km/L)';
+}
 
 // ── Ganhos como motorista de app: período (normalmente uma semana) e valor recebido ──
 const isoData = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
@@ -1474,6 +1508,52 @@ function exportarPlanilha() {
     acao: () => { baixar(D.exportarCSV(), `lancer-club-67-historico-${D.hoje()}.csv`); toast('Planilha exportada'); } });
 }
 
+// v10.5: abastecimentos no relatório: resumo, tabela de cada abastecimento (com link do mapa quando há localização)
+// e "Postos usados" (agrupados pelo nome; sem nome, pela localização a até 150 m)
+const linkMapa = g => `https://www.google.com/maps/search/?api=1&query=${g.lat},${g.lng}`;
+function distM(a, b) {
+  const r = x => x * Math.PI / 180, h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6371e3 * Math.asin(Math.sqrt(h));
+}
+function relatorioAbastecimentos(op, cons, combTotal) {
+  const abs = D.abastecimentosOrdenados().slice().reverse(), kml = cons.porId, v = op.valores;
+  const lit = abs.reduce((s, a) => s + (+a.litros || 0), 0);
+  // preço médio do combustível mais usado (ponderado pelos litros)
+  const porComb = {};
+  for (const a of abs) { const c = (porComb[a.combustivel] ||= { l: 0, t: 0 }); c.l += +a.litros || 0; c.t += +a.total || 0; }
+  const [cPrin, cDados] = Object.entries(porComb).sort((x, y) => y[1].l - x[1].l)[0] || [];
+  // postos: mesmo nome (sem diferenciar maiúsculas/espaços) ou, sem nome, localização a até 150 m
+  const grupos = [];
+  for (const a of abs) {
+    const nome = (a.posto || '').trim(), chave = nome.toLowerCase().replace(/\s+/g, ' ');
+    let g = chave ? grupos.find(x => x.chave === chave) : a.geo ? grupos.find(x => !x.chave && x.geo && distM(x.geo, a.geo) <= 150) : grupos.find(x => !x.chave && !x.geo);
+    if (!g) grupos.push(g = { chave, nome: nome || (a.geo ? 'Sem nome (pela localização)' : 'Não informado'), itens: [], geo: null });
+    g.itens.push(a); if (a.geo) g.geo = a.geo;
+  }
+  const media = (arr, f) => { const xs = arr.map(f).filter(x => x); return xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null; };
+  const cel = x => (x === null || x === undefined ? '—' : x);
+  return `<h2>Abastecimentos</h2>
+    <div class="rel-resumo"><div><b>${abs.length}</b><span>abastecimentos · ${fmt(lit, 0)} L</span></div>
+      ${v ? `<div><b>${D.brl(combTotal)}</b><span>gasto com combustível</span></div>` : ''}
+      ${cons.media ? `<div><b>${fmt(cons.media, 1)} km/L</b><span>consumo médio em ${D.km(cons.kmRodados)} medidos</span></div>` : ''}
+      ${v && cDados?.l ? `<div><b>R$ ${fmt(cDados.t / cDados.l, 2)}</b><span>preço médio · ${esc(COMB_POR_ID[cPrin]?.nome.toLowerCase() || cPrin)}</span></div>` : ''}</div>
+    <table class="rel-tab rel-abast"><thead><tr><th>Data</th><th class="num">Km</th><th>Posto</th><th>Combustível</th><th class="num">Litros</th>${v ? '<th class="num">R$/L</th><th class="num">Total</th>' : ''}<th class="num">km/L</th><th>Local</th></tr></thead><tbody>
+      ${abs.map(a => `<tr><td>${D.dataBR(a.data)}</td><td class="num">${+a.km ? (+a.km).toLocaleString('pt-BR') : '—'}</td><td>${esc(a.posto || '—')}</td>
+        <td>${esc(COMB_POR_ID[a.combustivel]?.nome || a.combustivel)}</td><td class="num">${fmt(a.litros, 2)}</td>
+        ${v ? `<td class="num">${fmtLitro(a.preco)}</td><td class="num">${D.brl(+a.total || 0)}</td>` : ''}
+        <td class="num">${kml[a.id] ? fmt(kml[a.id], 1) : a.cheio === false ? 'parcial' : '—'}</td><td>${a.geo ? `<a href="${linkMapa(a.geo)}">ver no mapa</a>` : '—'}</td></tr>`).join('')}
+    </tbody></table>
+    <h2>Postos usados</h2>
+    <table class="rel-tab"><thead><tr><th>Posto</th><th class="num">Vezes</th><th class="num">Litros</th>${v ? '<th>Preço médio do litro</th>' : ''}<th class="num">km/L médio</th><th>Último</th><th>Local</th></tr></thead><tbody>
+      ${grupos.sort((x, y) => y.itens.length - x.itens.length).map(g => { const l = g.itens.reduce((s, a) => s + (+a.litros || 0), 0), k = media(g.itens, a => kml[a.id]);
+        // preço médio separado por combustível (etanol e gasolina juntos não dizem nada)
+        const pc = {}; for (const a of g.itens) { const c = (pc[a.combustivel] ||= { l: 0, t: 0 }); c.l += +a.litros || 0; c.t += +a.total || 0; }
+        const precos = Object.entries(pc).filter(([, c]) => c.l).sort((x, y) => y[1].l - x[1].l).map(([cb, c]) => `${NOME_BICO[cb]?.[1] || cb} ${fmt(c.t / c.l, 2)}`).join(' · ');
+        return `<tr><td>${esc(g.nome)}</td><td class="num">${g.itens.length}</td><td class="num">${fmt(l, 1)}</td>${v ? `<td>${precos || '—'}</td>` : ''}
+          <td class="num">${cel(k && fmt(k, 1))}</td><td>${D.dataBR(g.itens[g.itens.length - 1].data)}</td><td>${g.geo ? `<a href="${linkMapa(g.geo)}">ver no mapa</a>` : '—'}</td></tr>`; }).join('')}
+    </tbody></table>`;
+}
+
 // ── Relatório para revenda: página de impressão → "Salvar como PDF" do navegador ──
 function modalRelatorio() {
   fecharMenus();
@@ -1524,7 +1604,7 @@ function gerarRelatorio(op) {
         <td><small>${(r.pecas || []).map(p => esc(`${p.oem || ''} ${p.desc || ''}`.trim())).join('<br>') || '—'}</small></td><td>${esc(r.oficina || '—')}</td>
         ${op.valores ? `<td class="num">${D.brl(D.totalRegistro(r))}</td>` : ''}</tr>`).join('')}
     </tbody>${op.valores ? `<tfoot><tr><td colspan="5">Total</td><td class="num">${D.brl(total)}</td></tr></tfoot>` : ''}</table>` : '<p>Nenhum serviço registrado.</p>'}
-    ${op.consumo && e.abastecimentos.length ? `<h2>Abastecimentos</h2><p>${e.abastecimentos.length} abastecimentos registrados${op.valores ? ` · ${D.brl(combTotal)}` : ''}${cons.media ? ` · consumo médio ${fmt(cons.media, 1)} km/L em ${D.km(cons.kmRodados)} medidos` : ''}.</p>` : ''}
+    ${op.consumo && e.abastecimentos.length ? relatorioAbastecimentos(op, cons, combTotal) : ''}
     <footer>Gerado pelo app Lancer Club 67 a partir dos registros feitos pelo proprietário. Não é documento oficial; notas fiscais e fotos ficam com o proprietário.</footer>`;
   document.getElementById('relatorio')?.remove();
   document.body.appendChild(el);
@@ -2153,7 +2233,7 @@ function itensDespesa() {
       titulo: r.titulo || TIPOS[r.tipo], sub: `${ZONA_POR_ID[r.zona]?.nome || ''} · ${TIPOS[r.tipo] || ''}` })),
     ...e.abastecimentos.map(a => ({ tipo: 'abast', cat: 'combustivel', id: a.id, data: a.data, valor: +a.total || 0, km: +a.km || 0, comb: a.combustivel,
       titulo: `Abastecimento · ${COMB_POR_ID[a.combustivel]?.nome || a.combustivel}`,
-      sub: `${fmt(a.litros, 2)} L · R$ ${fmt(a.preco, 3)}/L${kml[a.id] ? ` · ${fmt(kml[a.id], 1)} km/L` : ''}${a.cheio === false ? ' · parcial' : ''}${a.posto ? ' · ' + a.posto : ''}${a.geo ? ' · com localização' : ''}` })),
+      sub: `${fmt(a.litros, 2)} L · R$ ${fmtLitro(a.preco)}/L${kml[a.id] ? ` · ${fmt(kml[a.id], 1)} km/L` : ''}${a.cheio === false ? ' · parcial' : ''}${a.posto ? ' · ' + a.posto : ''}${a.geo ? ' · com localização' : ''}` })),
     // IPVA, licenciamento e seguro: contam na data em que foram pagos
     ...e.pagamentos.map(p => ({ tipo: 'pag', cat: 'documentos', id: p.id, data: p.data, valor: +p.valor || 0, km: 0,
       titulo: `${DOCS_POR_ID[p.doc]?.nome || p.doc} ${p.ano || ''}`.trim(),
@@ -2501,7 +2581,9 @@ function onClique(e) {
   if (ds.bico) {   // trocar de bico = trocar de combustível (sugere o último preço pago nele)
     const ult = D.abastecimentosOrdenados().find(x => x.combustivel === ds.bico);
     if (bomba.combustivel !== ds.bico && ult && !bomba.id) { bomba.preco = ult.preco; bomba.posto ||= ult.posto || ''; }
-    bomba.combustivel = ds.bico; return renderBomba();
+    bomba.combustivel = ds.bico;
+    if (bomba.cheioAuto) bomba.cheio = tanqueCompletado();   // o preço sugerido muda os litros
+    return renderBomba();
   }
   if (ds.doc) return modalDocumento(ds.doc);
   if (ds.verFoto) return verFoto(ds.verFoto);
@@ -2625,7 +2707,7 @@ function onClique(e) {
     case 'confirmar-sim': { const f = confirmar.acao; confirmar.acao = null; fecharModal(); return f?.(); }
     case 'geo-salvar': {
       if (!navigator.geolocation) return toast('Este aparelho não informa a localização');
-      t.disabled = true; t.innerHTML = `${ICO.local} Buscando o GPS…`;
+      t.disabled = true; t.classList.add('buscando'); toast('Buscando o GPS…');
       navigator.geolocation.getCurrentPosition(p => {
         if (!bomba || !$('.bomba')) return;
         bomba.geo = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), prec: Math.round(p.coords.accuracy) };
@@ -2650,6 +2732,7 @@ function onClique(e) {
       bomba.litros = +litrosBomba().toFixed(3);
       bomba.km = +bomba.km || '';
       bomba.posto = (bomba.posto || '').trim();
+      delete bomba.cheioAuto;   // só serve enquanto o formulário está aberto
       D.salvarAbastecimento(bomba); fecharModal();
       return toast(`Abastecimento salvo · ${fmt(bomba.litros, 2)} L`);
     }
