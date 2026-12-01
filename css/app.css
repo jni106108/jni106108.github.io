@@ -1661,3 +1661,86 @@ button.rs-card:hover { border-color: rgba(120, 170, 255, .45); }
   .b-cheio small { display: none; }   /* a explicação volta na tela em pé; aqui fica só o "marcado sozinho" */
   .b-cheio small:has(em) { display: block; }
 }
+
+/* ══ v10.7 ═══════════════════════════════════════════════════════════ */
+/* Barra (em pé) e trilho (deitado) iguais: Livro · Alertas · + no centro · Personalizar · Mais */
+.fab-area { margin: 0 8px; }
+.fab-menu { right: auto; left: 50%; transform: translateX(-50%); align-items: center; }   /* em pé: opções do + centradas acima dele */
+@media (max-width: 760px) { .fab-area { align-self: flex-start; margin: -20px 6px 0; } }
+/* balões "Mais" e modo de tela: em pé, centrados acima da barra */
+.nav-inf .mais-pop, .nav-inf .tela-pop { left: 0; right: 0; margin: 0 auto; }
+@media (max-width: 760px) { .nav-inf .mais-pop, .nav-inf .tela-pop { bottom: calc(100% + 28px); } }   /* acima do + (que sobe da barra) */
+.mais-pop { width: min(430px, calc(100vw - 16px)); padding: 10px; }
+.mais-pop > small { display: block; margin: 2px 6px 7px; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--txt3); }
+.mais-pop > small + .mais-g + small { margin-top: 12px; }
+.mais-g { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; justify-content: stretch !important; }
+.mais-g > * { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; min-width: 0; border: 0; border-radius: 14px; padding: 10px 4px 8px;
+  background: var(--sup2) !important; color: var(--txt) !important; font: 600 11px/1.18 Inter, sans-serif !important; text-align: center; text-decoration: none; cursor: pointer; }
+.mais-g > *:hover { background: var(--acento-suave) !important; }
+.mais-g svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mais-g span { overflow-wrap: normal; word-break: keep-all; hyphens: none; }
+.mais-g span small { display: block; margin-top: 1px; font-size: 9.5px; font-weight: 700; color: var(--txt3); text-transform: uppercase; letter-spacing: .06em; }
+/* deitado: + no meio do trilho, opções centradas na altura; balões à direita do trilho (top vem do JS) */
+.largo .nav-inf { justify-content: center; gap: 4px; }
+.largo .fab-area { margin: 6px 0; align-self: center; }
+.largo .fab-menu { left: 50%; transform: none; }
+/* com o + no meio do trilho, o leque abre para a direita e simétrico: acima (50°), ao lado (0°) e abaixo (−50°) */
+.largo .fab-menu::before { clip-path: inset(0 0 0 50%); }
+.largo .op-abast { --cx: .643; --sy: .766; }
+.largo .op-servico { --cx: 1; --sy: 0; }
+.largo .op-ganhos { --cx: .643; --sy: -.766; }
+.largo .nav-inf .mais-pop, .largo .nav-inf .tela-pop { left: calc(100% + 12px); right: auto; margin: 0; }
+.largo .mais-pop { width: min(430px, calc(100vw - var(--col3d) - var(--area-esq) - 8px)); }
+
+/* Personalizar em pé: as opções dividem a largura (todas à vista); se não couberem, setas nas pontas (com o fundo esmaecendo) */
+.perso-car { position: relative; }
+.perso-carrossel { gap: 2px; }
+.perso-item { flex: 1 1 0; min-width: 58px; padding-inline: 2px; }
+.perso-item b { font-size: 11px; }
+.perso-item small { font-size: 9px; letter-spacing: .04em; white-space: nowrap; }
+@media (max-width: 760px) { .perso-item { flex-basis: 0; } .perso-item .pi-ico { width: 40px; height: 40px; } .perso-item b { font-size: 10.5px; } }
+.pc-seta { position: absolute; top: 0; bottom: 0; z-index: 2; width: 34px; border: 0; display: grid; place-items: center; color: var(--acento); padding: 0; }
+.pc-seta svg { width: 22px; height: 22px; stroke-width: 2.6; filter: drop-shadow(0 0 4px var(--sup)); }
+.pc-seta.dir { right: -4px; background: linear-gradient(90deg, transparent, var(--sup) 55%); justify-items: end; animation: cutuca 1.6s ease-in-out 3; }
+.pc-seta.esq { left: -4px; background: linear-gradient(270deg, transparent, var(--sup) 55%); justify-items: start; }
+@keyframes cutuca { 50% { transform: translateX(3px); } }
+
+/* Personalizar deitado: painel vertical na área dos menus, à esquerda (lista das opções, uma por linha) e, ao lado,
+   a escolha aberta (rodas, placa, pneus, aerofólio) ou o balão da cor. O carro fica no palco. */
+.largo .perso-lista { --perso-w: 230px; left: var(--area-esq); right: auto; top: var(--topo-l); bottom: auto; max-height: calc(100dvh - var(--topo-l) - 12px);
+  width: var(--perso-w); max-width: none; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; padding: 10px;
+  border-radius: 20px; overflow: hidden; animation: entraEsq .28s cubic-bezier(.2, .8, .2, 1); }
+.largo .perso-lista:has(> .perso-sub, > .perso-flut) { width: min(calc(var(--perso-w) + 330px), calc(100vw - var(--col3d) - var(--area-esq) - 8px)); grid-template-columns: var(--perso-w) minmax(0, 1fr); }
+.largo .perso-topo { grid-column: 1 / -1; grid-template-columns: 38px minmax(0, 1fr) 38px; }
+.largo .perso-topo b { font-size: 14px; } .largo .perso-topo small { font-size: 11px; }
+.largo .perso-x, .largo .perso-ok { width: 38px; height: 38px; }
+.largo .perso-car { grid-column: 1; grid-row: 2; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.largo .perso-carrossel { flex-direction: column; overflow: visible; scroll-snap-type: none; gap: 2px; }
+.largo .perso-item { flex: none; display: grid; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 10px; row-gap: 0; align-items: center;
+  justify-items: start; text-align: left; padding: 5px 8px 5px 5px; min-width: 0; }
+.largo .perso-item .pi-ico { grid-row: 1 / 3; width: 40px; height: 40px; border-radius: 12px; }
+.largo .perso-item .pi-ico svg { width: 23px; height: 23px; }
+.largo .perso-item b { align-self: end; font-size: 13.5px; }
+.largo .perso-item small { align-self: start; font-size: 10px; }
+.largo .perso-item.ativo { background: var(--acento-suave); }
+.largo .pc-seta { display: none; }
+/* a escolha aberta fica na coluna da direita, sem setinha */
+.largo .perso-lista > .perso-sub, .largo .perso-lista > .perso-flut { grid-column: 2; grid-row: 2; align-self: start; min-width: 0; }
+.largo .perso-lista > .perso-sub { flex-wrap: wrap; align-content: flex-start; overflow: visible; border-bottom: 0; border-left: 1px solid var(--borda); padding: 2px 2px 2px 12px; gap: 6px 2px; }
+.largo .perso-lista > .perso-sub button { flex: 0 0 72px; }
+.largo .perso-lista > .perso-sub.perso-pneu button { flex: initial; }
+.largo .perso-lista > .perso-flut { position: static; min-width: 0; box-shadow: none; background: none; padding: 0 0 0 12px; border-left: 1px solid var(--borda); border-radius: 0; animation: none; }
+.largo .perso-flut::after { display: none; }
+/* balão da cor: à direita da lista, no alto */
+.largo .cor-pop { left: calc(var(--area-esq) + var(--perso-w, 230px) + 10px); right: auto; top: var(--topo-l); bottom: auto;
+  width: min(420px, calc(100vw - var(--col3d) - var(--area-esq) - 248px)); max-width: none; margin: 0; }
+.largo .cor-pop::after { display: none; }
+@media (max-height: 440px) {   /* celular deitado: lista mais estreita e justa */
+  .largo .perso-lista { --perso-w: 180px; padding: 8px; gap: 6px; }
+  .largo .perso-topo small { display: none; }
+  .largo .perso-item { grid-template-columns: 34px minmax(0, 1fr); padding: 3px 6px 3px 3px; column-gap: 8px; }
+  .largo .perso-item .pi-ico { width: 34px; height: 34px; border-radius: 10px; }
+  .largo .perso-item .pi-ico svg { width: 20px; height: 20px; }
+  .largo .perso-item b { font-size: 12.5px; }
+  .largo .cor-pop { left: calc(var(--area-esq) + 190px); width: calc(100vw - var(--col3d) - var(--area-esq) - 198px); }
+}
