@@ -163,6 +163,15 @@ const urlManual = pagina => {
 // Novidades de cada versão (a primeira da lista é a atual). Aparece em Configurações → Novidades e abre
 // sozinha na primeira vez que o app é aberto numa versão nova. Para publicar uma versão: acrescente no topo.
 const NOVIDADES = [
+  { versao: '10.2', data: '01/12/2026', titulo: 'Tela deitada em colunas', itens: [
+    'Tela deitada (tablet, multimídia, PC): o carro fica num palco à direita (40% da tela) e os menus abrem à esquerda, entre o trilho e o carro.',
+    'O painel da zona (peças, histórico, reparos) abre na área da esquerda: o carro continua à vista, com a peça destacada.',
+    'Painel de instrumentos de ponta a ponta e mais baixo.',
+    'Trilho com atalhos: Alertas (com contador), Personalizar e Despesas.',
+    'Botão + em leque: as opções abrem num arco acima e ao lado do botão; o carro fica à vista.',
+    'Disposição da tela: automática, sempre em pé ou sempre deitada (botão “Tela” no trilho ou em Configurações).',
+    'Formulários abrem na área da esquerda em tablets e multimídias.',
+  ] },
   { versao: '10.1.1', data: '17/11/2026', titulo: 'Personalizar com mais opções', itens: [
     'Personalizar → Cor: roda de cores, brilho, RGB e código html, num balão que não cobre o carro (só no 3D; a cor de fábrica fica em Veículo).',
     'Aerofólio num menu logo acima da opção: sem, GT, Duckbill e Evolution (os dois últimos em breve).',
@@ -315,6 +324,7 @@ async function iniciar() {
   atualizarPlaca();
   window.lancer = { carro, ui, dados: D };   // acesso pelo console do navegador (depuração)
   aplicarTema();
+  aplicarModoTela(); $('#nav-tela-modo').textContent = { empe: 'em pé', deitado: 'fixa' }[cfg().modoTela] || 'auto';
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarTema);
   carro.setPersonalizacao(cfg());   // aerofólio e cor das rodas (aplicados quando o modelo terminar de carregar)
   $('#manual-abrir').href = urlManual(6);   // o manual abre só depois da confirmação
@@ -486,6 +496,9 @@ function renderLuzes() {
     // calibragem: abre o cartão flutuante logo abaixo da luz (sem trocar de tela)
     return `<button class="luz luz-${l.status}" data-acao="${l.tipo === 'calib' ? 'calibragem' : 'alertas'}" data-luz="${l.id}" role="listitem" title="${esc(dica)}" aria-label="${esc(dica)}">${iconeAlerta(l)}</button>`;
   }).join('') : `<button class="luz luz-ok" data-acao="alertas" role="listitem" title="Nenhum alerta: tudo em dia">${ICO.ok}</button>`;
+  // v10.2: contador no atalho "Alertas" do trilho (vermelho se algum estiver vencido)
+  const n = $('#nav-alertas-n');
+  n.hidden = !al.length; n.textContent = al.length; n.classList.toggle('vencido', al.some(l => l.status === 'vencido'));
   requestAnimationFrame(ajustarCluster);
   if (!$('#calib-pop').hidden) requestAnimationFrame(posicionarCalib);
 }
@@ -591,7 +604,7 @@ function salvarCalibragem() {
 function ajustarCluster() {
   const c = $('#cluster'), luzes = $('#luzes');
   c.classList.toggle('quebrou', luzes.offsetTop > $('#odo-caixa').offsetTop + 8);
-  const extra = Math.max(0, c.offsetHeight - (celular() ? 52 : 56));
+  const extra = Math.max(0, c.offsetHeight - (telaLarga() ? 46 : celular() ? 52 : 56));   // deitado (v10.2): painel mais baixo
   if (extra !== ajustarCluster.extra) {
     ajustarCluster.extra = extra;
     document.documentElement.style.setProperty('--extra-topo', extra + 'px');
@@ -769,9 +782,19 @@ const celular = () => window.innerWidth <= 760;
 // Tela larga (16:9, 16:10, 4:3 deitada: tablet, multimídia, PC): menu vertical à esquerda e o carro à direita
 // (a mesma condição está no CSS, bloco v9.1). Tela em pé: barra de navegação embaixo.
 const LARGO = '(orientation: landscape) and (min-aspect-ratio: 4/3)';
-const telaLarga = () => matchMedia(LARGO).matches;
-// v10: as margens vêm das posições reais na tela: em pé, o topo vai até a fileira de subitens; deitado, a lista de
-// subitens à esquerda empurra o carro para a direita (o enquadramento das zonas usa essa área livre).
+// v10.2: o layout deitado é a classe "largo" no <html> (já posta antes de desenhar, no index.html). Automático pelo formato
+// da tela ou fixo em Configurações → Disposição da tela ("em pé" sempre; "deitado" se a tela tiver largura).
+const telaLarga = () => document.documentElement.classList.contains('largo');
+function aplicarModoTela() {
+  const m = cfg().modoTela, mq = matchMedia(LARGO).matches;
+  const largo = m === 'empe' ? false : m === 'deitado' ? mq || window.innerWidth >= 640 : mq;
+  if (largo === telaLarga()) return false;
+  document.documentElement.classList.toggle('largo', largo);
+  fecharMenus();
+  return true;
+}
+// v10: as margens vêm das posições reais na tela: em pé, o topo vai até a fileira de subitens.
+// v10.2: deitado, o carro fica só no palco da direita (40%), onde estão o menu de regiões e os subitens.
 function ajustarMargem() {
   const p = $('#painel');
   document.body.classList.toggle('painel-cheio', !p.hidden && p.classList.contains('cheio'));
@@ -780,26 +803,31 @@ function ajustarMargem() {
   const chips = $('#chips'), rc = $('#carrossel').getBoundingClientRect();
   const rch = !perso && chips.childElementCount && getComputedStyle(chips).display !== 'none' ? chips.getBoundingClientRect() : null;
   let topo = rc.bottom + 8, esq = 0;
-  if (largo && !perso) esq = Math.max($('#nav-inf').getBoundingClientRect().right + 12, rch ? rch.right + 10 : 0);
-  else if (rch) topo = Math.max(topo, rch.bottom + 8);
-  // personalizando (v10.1.1): o carro fica na área livre acima do painel e dos balões (menu do aerofólio, cor);
-  // deitado, o balão da cor fica à esquerda e empurra o carro para a direita
+  if (rch) topo = Math.max(topo, rch.bottom + 8);
+  if (largo) {
+    // personalizando: a altura do painel de baixo posiciona o balão da cor (que fica na área dos menus, fora do palco)
+    // (offsetTop: posição final, sem a animação de entrada do painel)
+    if (perso) document.documentElement.style.setProperty('--perso-topo', Math.round(window.innerHeight - $('#perso-lista').offsetTop) + 'px');
+    return carro.setMargem(8, 0, topo, rc.left - 4);
+  }
+  // personalizando (v10.1.1): o carro fica na área livre acima do painel e dos balões (menu do aerofólio, cor)
   if (perso && p.hidden) {
-    const lista = $('#perso-lista').getBoundingClientRect();
-    document.documentElement.style.setProperty('--perso-topo', Math.round(window.innerHeight - lista.top) + 'px');
-    let limite = lista.top, esqP = 0;
+    const topoLista = $('#perso-lista').offsetTop;   // posição final, sem a animação de entrada
+    document.documentElement.style.setProperty('--perso-topo', Math.round(window.innerHeight - topoLista) + 'px');
+    let limite = topoLista;
     const flut = $('#perso-lista [data-flut]'); if (flut) limite = Math.min(limite, flut.getBoundingClientRect().top);
     const cp = $('#cor-pop');
-    if (!cp.hidden) { const r = cp.getBoundingClientRect(); if (largo) esqP = r.right + 10; else limite = Math.min(limite, r.top); }
-    return carro.setMargem(0, window.innerHeight - limite + 12, topo, esqP);
+    if (!cp.hidden) limite = Math.min(limite, cp.getBoundingClientRect().top);
+    return carro.setMargem(0, window.innerHeight - limite + 12, topo, 0);
   }
   // no celular em pé, o carro fica acima da barra de navegação
-  if (p.hidden) return carro.setMargem(0, celular() && !largo ? $('#nav-inf').offsetHeight + 40 : 0, topo, esq);
+  if (p.hidden) return carro.setMargem(0, celular() ? $('#nav-inf').offsetHeight + 40 : 0, topo, esq);
   if (celular()) carro.setMargem(0, p.classList.contains('cheio') ? 0 : window.innerHeight * 0.58, topo, esq);
   else carro.setMargem(p.offsetWidth + 12, 0, topo, esq);
 }
 window.addEventListener('resize', () => {
   if (!carro) return;
+  if (aplicarModoTela()) { renderChips(); ajustarCluster(); }   // girou a tela: troca entre o layout em pé e o deitado
   ajustarTitulo(); ajustarMargem(); posicionarCalib(); bordasChips();
   if (ui.perso) { posicionarFlut(); desenharRoda(); }
   // girou a tela (ou mudou o tamanho da janela): reenquadra a região para a nova área livre
@@ -1314,6 +1342,8 @@ function modalConfig() {
       <div class="secao">Aparência</div>
       <div class="cfg-linha"><div><b>Tema e fundo do 3D</b><small>Claro, escuro ou igual ao modo noturno do aparelho</small></div>
         ${seg('tema', [['sistema', 'Sistema'], ['claro', 'Claro'], ['escuro', 'Escuro']])}</div>
+      <div class="cfg-linha"><div><b>Disposição da tela</b><small>Automática pelo formato da tela · “Em pé” ou “Deitada” fixam o layout (útil em multimídias e tablets)</small></div>
+        ${seg('modoTela', MODOS_TELA.map(([k, t]) => [k, t]))}</div>
       <div class="cfg-linha"><div><b>Hodômetro</b><small>Visual do painel superior e do painel de alertas · toque e segure no hodômetro para editar o km</small></div>
         ${seg('odometro', [['moderno', 'Moderno'], ['classico', 'Clássico']])}</div>
       <div class="cfg-linha"><div><b>Documento do veículo</b><small>Branco (CRLV novo) ou verde (antigo)</small></div>
@@ -1490,7 +1520,8 @@ function buscaCatalogo(q) {
 }
 
 // ── Menus suspensos: hodômetro (para baixo), filtro e manual (para cima) e o botão + (lançamentos rápidos) ──
-const MENUS = { filtro: ['#filtro-lista', '.filtro-btn'], odo: ['#odo-pop', null], manual: ['#manual-conf', '[data-acao="manual"]'], fab: ['#fab-menu', '.fab'], calib: ['#calib-pop', null] };
+const MENUS = { filtro: ['#filtro-lista', '.filtro-btn'], odo: ['#odo-pop', null], manual: ['#manual-conf', '[data-acao="manual"]'], fab: ['#fab-menu', '.fab'], calib: ['#calib-pop', null],
+  tela: ['#tela-pop', '[data-acao="tela"]'] };
 const menuAberto = () => Object.values(MENUS).some(([l]) => !$(l).hidden);
 function alternarMenu(qual) {
   const [lista, botao] = MENUS[qual], abrir = $(lista).hidden;
@@ -1502,6 +1533,11 @@ function alternarMenu(qual) {
   if (qual === 'filtro') expandirFiltro(true);
   // tela larga: o balão do manual abre ao lado do botão, à direita do menu vertical
   if (qual === 'manual') $('#manual-conf').style.top = telaLarga() ? $('[data-acao="manual"]').offsetTop + 'px' : '';
+  if (qual === 'tela') {   // v10.2: balão do modo de tela, à direita do botão (que pode estar rolado dentro dos atalhos)
+    renderTelaPop();
+    const nav = $('#nav-inf').getBoundingClientRect(), b = $('[data-acao="tela"]').getBoundingClientRect(), pop = $('#tela-pop');
+    pop.style.top = Math.max(0, Math.min(b.top - nav.top, window.innerHeight - nav.top - pop.offsetHeight - 12)) + 'px';
+  }
   // botão +: fundo escurecido e o resto da tela some, para o foco ficar na escolha do lançamento
   if (qual === 'fab') { document.body.classList.add('fab-aberto'); $('#fab-fundo').hidden = false; }
 }
@@ -1512,6 +1548,26 @@ function fecharMenus() {
   document.body.classList.remove('filtro-aberto', 'fab-aberto');
   $('#fab-fundo').hidden = true;
   if (filtroAberto) expandirFiltro();
+}
+// v10.2: modo de tela (automático, em pé, deitado). Ícones: tela deitada com setas de girar, celular em pé, tela deitada.
+const MODOS_TELA = [
+  ['auto', 'Automática', '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 9.5v5"/><path d="M15.5 2.5l2 1.5-2 1.5M8.5 21.5l-2-1.5 2-1.5"/></svg>'],
+  ['empe', 'Em pé', '<svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10.5 18.5h3"/></svg>'],
+  ['deitado', 'Deitada', '<svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="2"/><path d="M5.5 10.5v3"/></svg>']];
+function renderTelaPop() {
+  const m = cfg().modoTela || 'auto';
+  $('#tela-pop').innerHTML = `<p><b>Disposição da tela</b><small>Automática segue o formato da tela (girar o tablet troca o layout)</small></p>
+    <div class="tela-ops" role="radiogroup">${MODOS_TELA.map(([k, t, ico]) =>
+      `<button role="radio" aria-checked="${m === k}" class="${m === k ? 'ativo' : ''}" data-cfg="modoTela:${k}">${ico}<span>${t}</span></button>`).join('')}</div>
+    <small>“Em pé” tira este trilho e põe a barra embaixo; para voltar, use Configurações → Disposição da tela.</small>`;
+}
+function atualizarModoTela() {
+  $('#nav-tela-modo').textContent = { empe: 'em pé', deitado: 'fixa' }[cfg().modoTela] || 'auto';
+  if (!aplicarModoTela()) return;
+  // trocou de layout: subitens, painel de instrumentos e enquadramento se refazem para a nova disposição
+  renderChips(); ajustarCluster(); ajustarTitulo(); ajustarMargem(); bordasChips();
+  if (ui.montado && !ui.zona && !ui.perso) carro.setRegiao(zonasRegiao(), regiaoAtual());
+  else if (ui.zona) carro.reenquadrarSelecao();
 }
 // Lançamentos rápidos do botão + (cores iguais às das abas do livro: despesas, histórico e ganhos)
 function renderFab() {
@@ -2361,6 +2417,11 @@ function onClique(e) {
     if (k === 'tema') aplicarTema();
     if (k === 'pinos') $('#pinos').hidden = !val;
     if (k === 'odometro') atualizarBarra();
+    if (k === 'modoTela') {
+      if (t.closest('#tela-pop')) fecharMenus();
+      atualizarModoTela();
+      toast(val === 'empe' ? 'Tela em pé · para voltar: Configurações → Disposição da tela' : val === 'deitado' ? 'Tela deitada fixa' : 'Tela automática');
+    }
     if ($('#modal .cfg')) modalConfig();
     if ($('#modal .painel-instr')) abrirAlertas();
     return;
@@ -2490,6 +2551,7 @@ function onClique(e) {
       fecharMenus();
       return ui.zona ? carro.reenquadrarSelecao() : carro.setRegiao(zonasRegiao(), regiaoAtual());
     case 'manual': return alternarMenu('manual');
+    case 'tela': return alternarMenu('tela');
     case 'manual-abrir': return fecharMenus();   // o link abre o PDF em outra aba
     case 'fechar-menus': return fecharMenus();
     case 'info-tipo': { const b = $('[data-info-tipo]'); b.hidden = !b.hidden; t.classList.toggle('ativo', !b.hidden); return; }

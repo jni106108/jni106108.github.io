@@ -251,7 +251,8 @@ export class Carro3D {
     const c = this.controles = new OrbitControls(cam, r.domElement);
     c.target.set(0, 0.6, 0); c.enableDamping = true; c.dampingFactor = 0.08;
     // sem pan: o carro fica parado e o usuário só gira em volta e aproxima/afasta
-    c.minDistance = 1.2; c.maxDistance = 12; c.maxPolarAngle = Math.PI * 0.53; c.enablePan = false;
+    // v10.2: maxDistance 12 → 18, para o carro inteiro caber no palco estreito da tela deitada (40%)
+    c.minDistance = 1.2; c.maxDistance = 18; c.maxPolarAngle = Math.PI * 0.53; c.enablePan = false;
     c.addEventListener('start', () => { this._tween = null; });   // usuário assumiu a câmera
     const sol = new THREE.DirectionalLight(0xffffff, 1.6);
     sol.position.set(3, 7, 4); sol.castShadow = true;
