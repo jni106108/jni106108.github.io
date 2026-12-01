@@ -169,6 +169,11 @@ const urlManual = pagina => {
 // Novidades de cada versão (a primeira da lista é a atual). Aparece em Configurações → Novidades e abre
 // sozinha na primeira vez que o app é aberto numa versão nova. Para publicar uma versão: acrescente no topo.
 const NOVIDADES = [
+  { versao: '10.6', data: '01/12/2026', titulo: 'Subitens com ícones e abastecimento na tela deitada', itens: [
+    'As partes de cada região (portas, para-lamas, retrovisores…) viraram uma barra de botões com ícone e nome curto, sem abreviar e sem cortar.',
+    'Tela deitada: o abastecimento mostra os campos em duas colunas e cabe sem rolar.',
+    'Tela deitada: o carro se enquadra fora dos botões de câmera e do filtro.',
+  ] },
   { versao: '10.5', data: '01/12/2026', titulo: 'Abastecimento mais rápido e relatório com postos', itens: [
     'Abastecimento compacto: cabe na tela sem rolar, e Cancelar/Salvar ficam sempre à vista.',
     'Ordem nova no visor: valor pago, preço do litro e os litros calculados sozinhos.',
@@ -412,7 +417,7 @@ function montarInterface() {
   $('#cor-pop').addEventListener('input', onCorInput);   // balão da cor personalizada
   $('#calib-pop').addEventListener('input', e => { const k = e.target.dataset.calib; if (k && ui.calib) (ui.calib.valores ||= {})[k] = e.target.value; });
   // a fonte do menu (Barlow Condensed) chega depois: reajusta o título quando ela carregar
-  document.fonts?.ready.then(() => { ajustarTitulo(); ajustarMargem(); for (const el of $('#pinos').children) el._w = 0; });   // remede os balões dos pinos
+  document.fonts?.ready.then(() => { ajustarChips(); ajustarTitulo(); ajustarMargem(); for (const el of $('#pinos').children) el._w = 0; });   // remede os balões dos pinos
   ui.montado = true;
 }
 
@@ -887,7 +892,9 @@ function ajustarMargem() {
     // personalizando: a altura do painel de baixo posiciona o balão da cor (que fica na área dos menus, fora do palco)
     // (offsetTop: posição final, sem a animação de entrada do painel)
     if (perso) document.documentElement.style.setProperty('--perso-topo', Math.round(window.innerHeight - $('#perso-lista').offsetTop) + 'px');
-    return carro.setMargem(8, 0, topo, rc.left - 4);
+    // v10.6: o carro também se enquadra fora da coluna dos botões de câmera (direita) e do botão do filtro (embaixo)
+    const cam = $('.cam-reset'), fb = $('.filtro-btn');
+    return carro.setMargem(8 + (cam?.offsetWidth ? cam.offsetWidth + 10 : 0), fb ? fb.offsetHeight + 22 : 0, topo, rc.left - 4);
   }
   // personalizando (v10.1.1): o carro fica na área livre acima do painel e dos balões (menu do aerofólio, cor)
   if (perso && p.hidden) {
@@ -907,11 +914,14 @@ function ajustarMargem() {
 window.addEventListener('resize', () => {
   if (!carro) return;
   if (aplicarModoTela()) { renderChips(); ajustarCluster(); }   // girou a tela: troca entre o layout em pé e o deitado
-  ajustarTitulo(); ajustarMargem(); posicionarCalib(); bordasChips();
+  ajustarChips(); ajustarTitulo(); ajustarMargem(); posicionarCalib(); bordasChips();
   if (ui.perso) { posicionarFlut(); desenharRoda(); }
   // girou a tela (ou mudou o tamanho da janela): reenquadra a região para a nova área livre
   clearTimeout(ajustarMargem.t);
-  ajustarMargem.t = setTimeout(() => { if (ui.montado && !ui.zona && !ui.perso) carro.setRegiao(zonasRegiao(), regiaoAtual()); }, 250);
+  ajustarMargem.t = setTimeout(() => {
+    ajustarChips(); ajustarMargem();   // remede a barra de subitens com a tela já no tamanho final (durante o giro as medidas oscilam)
+    if (ui.montado && !ui.zona && !ui.perso) carro.setRegiao(zonasRegiao(), regiaoAtual());
+  }, 250);
 });
 
 function renderPainel() {
@@ -2092,16 +2102,70 @@ function aplicarRegiao(moverCamera, dir) {
   ajustarMargem();   // os subitens mudam a área livre antes do enquadramento
   carro.setRegiao(zonasRegiao(), moverCamera && !ui.zona ? r : null);
 }
-// Subitens da região: em pé, uma fileira com rolagem lateral; deitado, uma lista vertical à esquerda (só CSS)
+// v10.6: subitens da região numa barra de botões com ícone e nome curto (sem abreviar), igual em pé e deitado.
+// O nome completo fica no title. Hífen inseparável (‑) para "Para‑choque" não quebrar no meio.
+const ZONA_CURTO = {
+  capo: 'Capô', parachoque_d: 'Para-choque', farois: 'Faróis', paralamas: 'Para-lamas', porta_d: 'Portas dianteiras', porta_t: 'Portas traseiras',
+  retrovisores: 'Retrovisores', parabrisa: 'Para-brisa', teto: 'Teto e colunas', vidro_t: 'Vidro traseiro', porta_malas: 'Porta-malas',
+  lanternas: 'Lanternas', parachoque_t: 'Para-choque', lateral_t: 'Lateral traseira', rodas: 'Rodas e pneus', motor: 'Motor',
+  admissao: 'Admissão e injeção', arrefecimento: 'Arrefecimento', eletrica: 'Elétrica', transmissao: 'Câmbio e embreagem',
+  escapamento: 'Escapamento', tanque: 'Tanque', susp_d: 'Suspensão dianteira', susp_t: 'Suspensão traseira', freios: 'Freios e ABS',
+  direcao: 'Direção', painel: 'Painel e console', bancos: 'Bancos e cintos', climatizacao: 'Ar-condicionado',
+};
+const ZICO = {
+  capo: '<path d="M3 18l3-10h12l3 10z"/><path d="M12 8v10"/>',
+  parachoque_d: '<path d="M5 11l2-4h10l2 4"/><path d="M3 11h18v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8.5 14.5h7"/>',
+  farois: '<path d="M11 6a6 6 0 0 0 0 12h1.5V6z"/><path d="M15.5 8.5H21M15.5 12H21M15.5 15.5H21"/>',
+  paralamas: '<path d="M2 17h3.2a6.8 6.8 0 0 1 13.6 0H22"/><path d="M2 17V9.5h20V17"/><circle cx="12" cy="18" r="3.2"/>',
+  porta_d: '<path d="M5 20V10l5.5-6H19v16z"/><path d="M7.5 11l3.5-4h6v4z"/><path d="M14 14.5h2.5"/>',
+  porta_t: '<path d="M5 20V4h8.5L19 10v10z"/><path d="M7 7h6l3.5 4H7z"/><path d="M8 14.5h2.5"/>',
+  retrovisores: '<path d="M4 8h10a3.5 3.5 0 0 1 0 7H6.5z"/><path d="M17.5 11.5H21v5"/>',
+  parabrisa: '<path d="M3 17l3-10h12l3 10z"/><path d="M8.5 16l5-6"/>',
+  teto: '<path d="M2.5 17h19"/><path d="M5.5 17l3.5-7h6l3.5 7"/><path d="M12 10v7"/>',
+  vidro_t: '<path d="M5 17l2-9h10l2 9z"/><path d="M8.5 11h7M8 13.5h8"/>',
+  porta_malas: '<path d="M3 18v-6h18v6z"/><path d="M5 12l3-6h8l3 6"/><path d="M10 15h4"/>',
+  lanternas: '<rect x="3" y="8" width="18" height="8" rx="2"/><path d="M8 8v8M13 8v8"/>',
+  parachoque_t: '<path d="M3 9h18v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><rect x="9" y="10.5" width="6" height="3" rx=".5"/>',
+  lateral_t: '<path d="M3 19V9l5-4h13v14z"/><circle cx="15" cy="11" r="2.3"/><path d="M3 15h18"/>',
+  rodas: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v6.5M12 14.5V21M3 12h6.5M14.5 12H21"/>',
+  motor: '<path d="M4 10h3V8h6v2h4l2 2v5h-2v2H8l-2-2H4z"/><path d="M2 12v4M10 8V6h4"/>',
+  admissao: '<path d="M3 8c3 0 3 2 6 2s3-2 6-2 3 2 6 2"/><path d="M3 14c3 0 3 2 6 2s3-2 6-2 3 2 6 2"/>',
+  arrefecimento: '<path d="M10 3v10.5"/><circle cx="10" cy="17" r="3.5"/><path d="M14.5 6h4M14.5 9.5h4M14.5 13h4"/>',
+  eletrica: '<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M7 7V5h3v2M14 7V5h3v2M6.5 13h4M13.5 13h4M15.5 11v4"/>',
+  transmissao: '<circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><path d="M6 7.6v8.8M12 7.6v8.8M18 7.6V12H6"/>',
+  escapamento: '<path d="M2 14h11l2-2h4v6h-4l-2-2H2z"/><path d="M20 9c1-1 1-2.5 0-3.5"/>',
+  tanque: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
+  susp_d: '<path d="M12 2v3M12 19v3M8 5h8M8 19h8"/><path d="M8.5 7l7 2-7 2 7 2-7 2 7 2"/>',
+  susp_t: '<path d="M12 2v3M12 19v3M8 5h8M8 19h8"/><path d="M8.5 7l7 2-7 2 7 2-7 2 7 2"/>',
+  freios: '<circle cx="11" cy="13" r="8"/><circle cx="11" cy="13" r="2.5"/><path d="M15.5 4.5a9.5 9.5 0 0 1 4.5 5"/>',
+  direcao: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3.5 10H10M14 10h6.5M12 14v7"/>',
+  painel: '<path d="M3 17a9 9 0 0 1 18 0z"/><path d="M12 17l4-5"/>',
+  bancos: '<path d="M7 3h4l1 10H8z"/><path d="M8 13h9l1 4H8"/><path d="M9 17v4M16 17v4"/>',
+  climatizacao: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M10 5l2 2 2-2M10 19l2-2 2 2"/>',
+};
+const nomeCurto = id => (ZONA_CURTO[id] || ZONA_POR_ID[id].nome).replace(/-/g, '‑');
 function renderChips() {
   const el = $('#chips');
-  el.innerHTML = zonasRegiao().map(id => `<button data-pino="${id}" class="${ui.zona === id ? 'on' : ''}">${esc(ZONA_POR_ID[id].nome)}</button>`).join('');
+  el.innerHTML = zonasRegiao().map(id => `<button data-pino="${id}" class="${ui.zona === id ? 'on' : ''}" title="${esc(ZONA_POR_ID[id].nome)}">
+    <svg viewBox="0 0 24 24" aria-hidden="true">${ZICO[id] || ''}</svg><span>${esc(nomeCurto(id))}</span></button>`).join('');
   el.classList.toggle('vazio', !el.childElementCount);
+  ajustarChips();
   const on = el.querySelector('.on');   // subitem escolhido fica à vista na fileira
   el.scrollLeft = on ? on.offsetLeft - el.clientWidth / 2 + on.offsetWidth / 2 : 0;
   requestAnimationFrame(bordasChips);
   // botão "voltar à vista da zona": só quando há uma zona/região enquadrada (na visão geral o "carro inteiro" já faz isso)
   $('.cam-zona').hidden = !ui.zona && !(ui.reg[ui.filtro] > 0);
+}
+// Nenhum nome pode ser cortado: se uma palavra não couber no botão, a letra diminui; se ainda não couber, a barra vira duas fileiras
+function ajustarChips() {
+  const el = $('#chips'); if (!el.childElementCount) return;
+  const transborda = () => [...el.querySelectorAll('span')].some(s => s.scrollWidth > s.clientWidth + 1 || s.offsetHeight > parseFloat(getComputedStyle(s).lineHeight) * 2 + 2);
+  el.classList.remove('aperta', 'duas');
+  if (!transborda()) return;
+  el.classList.add('aperta');
+  if (!transborda()) return;
+  el.classList.replace('aperta', 'duas');   // duas fileiras: cada botão fica mais largo, volta a letra normal
+  if (transborda()) el.classList.add('aperta');
 }
 // Os subitens ficam logo abaixo do menu de regiões (a altura do menu muda com o título em duas linhas e com o painel de alertas)
 function posicionarChips() {
