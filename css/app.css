@@ -1784,3 +1784,122 @@ body.menu-descansa .car-titulo b { transform: scale(.82); opacity: .85; }
 body.menu-descansa #chips button:not(.on) span, body.menu-descansa #chips button + button::before { opacity: 0; }
 body.menu-descansa #chips button:not(.on) svg { transform: translateY(7px); opacity: .7; }
 body.menu-descansa #chips button.on { background: color-mix(in srgb, var(--acento) 70%, transparent); }
+
+/* ══ v10.9 ═══════════════════════════════════════════════════════════ */
+/* Ícones de lista: quadradinho arredondado com o traço na cor do tema (catálogo, histórico, configurações…) */
+.ico-q { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; background: var(--acento-suave); color: var(--acento); }
+.ico-q svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Registrar serviço: duas colunas também no celular (data e km, mão de obra e oficina lado a lado), tipo em botões com ícone
+   e serviços feitos em grade de 3 */
+.form.form-reg { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px 10px; }
+.form-reg > .pecas-form, .form-reg > .fotos-form, .form-reg > .titulo-campo, .form-reg > .servs { grid-column: 1 / -1; }
+.reg-tipo { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--txt2); }
+.tipo-ops { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.tipo-ops label { flex-direction: column !important; align-items: center; gap: 3px !important; padding: 7px 2px 6px; border-radius: 11px; background: var(--sup2); color: var(--txt2) !important;
+  font-size: 10px !important; font-weight: 700 !important; cursor: pointer; text-align: center; }
+.tipo-ops input { position: absolute; opacity: 0; pointer-events: none; width: 1px !important; }
+.tipo-ops svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tipo-ops label.on { background: var(--acento); color: #fff !important; }
+.servs.servs-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.servs-grade .servs-tit { grid-column: 1 / -1; }
+.servs-grade label:not(.servs-tit) { position: relative; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 7px 3px 6px; border: 1px solid var(--borda); background: none;
+  text-align: center; font-size: 10.5px; font-weight: 600; line-height: 1.15; min-width: 0; }
+.servs-grade label input { position: absolute; opacity: 0; pointer-events: none; }
+.servs-grade label.marcado { border-color: var(--acento); background: var(--acento-suave); color: var(--acento); }
+.servs-grade .serv-ico { width: 24px; height: 24px; background: none; }
+.servs-grade label:not(.servs-tit) { padding: 5px 3px; gap: 2px; }
+.servs-grade label.marcado .serv-ico { background: none; color: var(--acento); }
+.form-reg .pecas-form > label, .form-reg .fotos-form > label { font-size: 12px; font-weight: 600; color: var(--txt2); }
+.form-reg textarea { min-height: 0; }
+.form-reg .foto-botoes { display: grid; grid-template-columns: 1fr 1fr; }
+.form-reg .foto-botoes .foto-add { justify-content: center; border: 1px dashed var(--borda); background: none; }
+
+/* Configurações: uma linha por opção (ícone · nome · escolha) */
+.cfg2 .secao { margin-top: 12px; }
+.cfg2 .secao:first-child { margin-top: 0; }
+.cfg-l { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 0; border: 0; border-bottom: 1px solid var(--borda); background: none; color: var(--txt); text-align: left; }
+.cfg-l > b { flex: 1; min-width: 0; font-size: 13.5px; }
+.cfg-l .seg { flex: none; }
+.cfg-l .seg button { padding: 5px 9px; font-size: 12px; }
+.cfg-sw { width: 44px; height: 26px; border: 0; border-radius: 999px; background: var(--sup2); box-shadow: inset 0 0 0 1px var(--borda); position: relative; flex: none; padding: 0; transition: background .2s; }
+.cfg-sw i { position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: left .2s; }
+.cfg-sw.on { background: var(--acento); box-shadow: none; } .cfg-sw.on i { left: 21px; }
+.cfg-g { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 2px 0 4px; }
+.cfg-g button { display: flex; align-items: center; gap: 9px; border: 0; border-radius: 12px; background: var(--sup2); padding: 10px; color: var(--txt); text-align: left; font-size: 13px; font-weight: 600; min-width: 0; }
+.cfg-g button > svg { width: 20px; height: 20px; flex: none; color: var(--acento); }
+.cfg-g button span { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.cfg-g button small { font-size: 10.5px; font-weight: 600; color: var(--txt3); }
+.cfg-nov small { color: var(--txt3); font-size: 12px; } .cfg-nov i { font-style: normal; color: var(--txt3); font-size: 18px; }
+.cfg-sobre { margin: 10px 0 0; font-size: 11px; line-height: 1.45; color: var(--txt3); }
+.cfg-sobre a { color: var(--txt2); }
+@media (max-width: 359px) { .cfg-l .seg button { padding: 5px 6px; font-size: 11px; } }
+
+/* Revisões: cartão fechado mais baixo (nome curto, barra do intervalo usado e carimbo menor); o texto fica nos detalhes */
+.rev2 .rev-cab { min-height: 0; padding-top: 6px; padding-bottom: 6px; }
+.rev2 .l-txt b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; }
+.rev2 .carimbo { zoom: .78; }
+.rev-barra { display: block; height: 6px; margin-top: 6px; border-radius: 3px; background: #e8e1d1; overflow: hidden; }
+.rev-barra i { display: block; height: 100%; border-radius: 3px; background: #2e9e5b; }
+.rev-barra.st-proximo i { background: #e0a100; } .rev-barra.st-vencido i { background: #c0392b; }
+/* Catálogo: ícone em cada seção */
+.cat-sec > button { align-items: center; gap: 10px; padding: 6px 12px 6px 6px; }
+.cat-sec > button > span:nth-child(2) { flex: 1; min-width: 0; }
+
+/* Lançar ganhos: valor primeiro, no visor de LCD (igual ao da bomba); datas lado a lado */
+.ganho2 { display: flex; flex-direction: column; gap: 10px; }
+.ganho-visor { margin: 2px 0 0; }
+.ganho-visor .b-lin { grid-template-columns: 96px 1fr; }
+.form.form-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ganho2 .ganho-atalhos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
+
+.ganhos2 > div { position: relative; }
+.ganhos2 i { position: absolute; right: 5px; bottom: 5px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: #f1e9d8; color: #6b6457; }
+.ganhos2 i svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ganhos2 i.pos { background: #dcefe0; color: #17803f; } .ganhos2 i.neg { background: #fbe1dd; color: #c0392b; }
+
+/* Documentos: explicação no "i"; IPVA em cota única ou parcelado, com a lista das parcelas */
+.doc-modal { display: flex; flex-direction: column; gap: 10px; }
+.doc-disp-l { display: flex; align-items: center; gap: 6px; }
+.doc-disp-l .doc-dispensa { flex: 1; margin: 0; }
+.doc-info { margin: -4px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--sup2); font-size: 12px; line-height: 1.4; color: var(--txt2); }
+.doc-forma { display: flex; }
+.doc-forma button { flex: 1; }
+.ipva-parcs { display: flex; flex-direction: column; gap: 4px; }
+.ipva-parc { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; border: 1px solid var(--borda); border-radius: 10px; font-size: 13px; }
+.ipva-parc b { font-variant-numeric: tabular-nums; color: var(--txt2); }
+.ipva-parc span { font-variant-numeric: tabular-nums; }
+.ipva-parc .btn { padding: 6px 12px; font-size: 12.5px; }
+.ipva-parc small { display: inline-flex; align-items: center; gap: 4px; color: var(--ok); font-weight: 700; font-size: 12px; padding-right: 4px; }
+.ipva-parc small svg { width: 15px; height: 15px; }
+.ipva-parc.paga { background: color-mix(in srgb, var(--ok) 8%, transparent); }
+
+/* Histórico: ícone do serviço no lugar da data (que vai para a linha de baixo) */
+.l-evento.l-evento2 { grid-template-columns: 34px minmax(0, 1fr) auto; }
+.l-evento2 .ico-q { width: 34px; height: 34px; background: #e7eefb; color: #1d3f8f; }
+.l-evento2 .ico-q svg { width: 20px; height: 20px; }
+
+/* Veículo: vencimentos em grade 2×2 no alto; título "Ficha" com o link para completar os campos vazios */
+.venc2-tit { display: flex; align-items: baseline; justify-content: space-between; margin: 2px 2px 6px; font: 700 23px/1 Caveat, cursive; color: #1f2d44; }
+.venc2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+.venc2-it { display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left;
+  border: 1.5px solid #e6dfcf; background: #fffdf7; border-radius: 10px; padding: 7px 8px; color: #1f2d44; min-width: 0; }
+.venc2-it .l-ico { grid-row: 1 / 3; width: 32px; height: 32px; border-radius: 9px; }
+.venc2-it .l-ico svg { width: 19px; height: 19px; }
+.venc2-it b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.venc2-it small { font-size: 11px; font-weight: 700; color: #8a8378; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.venc2-it.st-ok .l-ico { background: #dcefe0; color: #17693e; } .venc2-it.st-ok small { color: #17803f; }
+.venc2-it.st-proximo .l-ico { background: #fcefc9; color: #8a5c00; } .venc2-it.st-proximo small { color: #9a6200; }
+.venc2-it.st-vencido { border-color: #e7a69e; } .venc2-it.st-vencido .l-ico { background: #fbe1dd; color: #a5281b; } .venc2-it.st-vencido small { color: #c0392b; }
+.venc2-it.st-sem-data .l-ico, .venc2-it.st-dispensado .l-ico { background: #eef0f2; color: #6b6457; }
+.ficha-comp { border: 0; background: none; padding: 0; font: 700 12px Inter, sans-serif; color: #1d5fd1; }
+
+/* Painel de alertas: carimbo menor; os "sem registro" em etiquetas com a luz */
+.pi2 .pi-item .carimbo { zoom: .8; }
+.pi-sem > small { display: block; margin: 6px 2px 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: rgba(223, 241, 255, .55); }
+.pi-sem > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.pi-sem button { display: flex; align-items: center; gap: 6px; border: 1px dashed rgba(120, 170, 255, .3); background: rgba(255, 255, 255, .03); border-radius: 999px;
+  padding: 4px 11px 4px 4px; color: #dff1ff; font: 600 12.5px Inter, sans-serif; }
+.pi-sem .luz { width: 26px; height: 26px; border-radius: 50%; background: rgba(0, 0, 0, .35); }
+.pi-sem .luz svg { width: 16px; height: 16px; }
+@media (max-width: 359px) { .rev2 .rev-cab { grid-template-columns: 40px minmax(0, 1fr) auto; } .rev2 .rev-cab .carimbo { grid-column: auto; transform: none; margin: 0; } }
