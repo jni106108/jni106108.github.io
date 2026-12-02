@@ -169,6 +169,14 @@ const urlManual = pagina => {
 // Novidades de cada versão (a primeira da lista é a atual). Aparece em Configurações → Novidades e abre
 // sozinha na primeira vez que o app é aberto numa versão nova. Para publicar uma versão: acrescente no topo.
 const NOVIDADES = [
+  { versao: '10.11', data: '02/12/2026', titulo: 'Novas rodas no Personalizar', itens: [
+    'Personalizar → Rodas agora tem o modelo: GT 18″ 2011–2015 (a original), GT 18″ 2016 em diante (raios em Y) e HL/HLE 16″ (5 pares de raios).',
+    'Cada modelo vem na cor de fábrica e aceita as mesmas cores de antes.',
+    'Escolhendo o aro 16″, os pneus passam para 205/60 R16 (mesmo diâmetro do original); disco e pinça de freio acompanham o aro menor.',
+  ] },
+  { versao: '10.10', data: '02/12/2026', titulo: 'Lanternas traseiras com detalhe', itens: [
+    'Lanternas traseiras com a lente translúcida, como a real: aparecem os refletores redondos cromados que ficam atrás dela (antes era um vermelho chapado).',
+  ] },
   { versao: '10.9', data: '01/12/2026', titulo: 'Telas mais enxutas e IPVA parcelado', itens: [
     'IPVA em cota única ou parcelado: informe o 1º vencimento, o valor total e o nº de parcelas; cada parcela tem o botão Pagar e o alerta segue a próxima em aberto.',
     'Registrar serviço: tipo em botões com ícone, data e km lado a lado e serviços feitos em grade.',
@@ -1873,7 +1881,7 @@ function iniciarPerso() {
   if (ui.filtro !== 'geral') setFiltro('geral', false);
   ui.reg[ui.filtro] = 0; aplicarRegiao(false, 0);
   const c = cfg();
-  ui.perso = { aerofolio: c.aerofolio, corRodas: c.corRodas ?? null, placaDianteira: c.placaDianteira, corPerso: c.corPerso ?? null, ...pneusCfg(c) };
+  ui.perso = { aerofolio: c.aerofolio, corRodas: c.corRodas ?? null, placaDianteira: c.placaDianteira, corPerso: c.corPerso ?? null, rodaModelo: c.rodaModelo || 'gt', ...pneusCfg(c) };
   ui.persoSub = null; ui.persoAviso = null; ui.persoEixo ||= 'ambos';
   const pn = medidasPneu(c);
   ui.pneusAceitos = new Set([pn.diant, pn.tras]);   // medidas já salvas não pedem confirmação de novo
@@ -1907,6 +1915,17 @@ function abrirSubPerso(qual) {
 }
 // Cor que aparece no 3D: a personalizada (Personalizar → Cor) ou a de fábrica (Veículo)
 const corCarro = () => cfg().corPerso || D.getEstado().veiculo.cor;
+// v10.11: modelos de roda (o 3D gera os desenhos em carro3d.js): [id, nome, detalhe, estado curto, cor de fábrica (null = prata)]
+const RODAS_MODELOS = [['gt', 'GT 18″', '2011–2015', 'GT 18″', null], ['gt16', 'GT 18″', '2016 em diante', 'GT 18″ 2016', '#4a4e54'], ['hl16', 'HL/HLE 16″', 'nacional', 'HL 16″', null]];
+// miniatura de frente do desenho (mesma ideia dos raios do 3D)
+function svgRoda(id, cor) {
+  const rot = (a, d) => `<g transform="rotate(${a} 50 50)">${d}</g>`, sp = [];
+  if (id === 'gt') for (let i = 0; i < 10; i++) sp.push(rot(i * 36, '<path d="M48.4 37 Q46 22 43.6 8.5 L48.2 7.6 Q50.2 22 51.6 37 Z"/>'));
+  if (id === 'gt16') for (let i = 0; i < 10; i++) sp.push(rot(i * 36, '<path d="M48.6 37 L49 24 L46 8 L48.4 7.6 L50 19 L51.6 7.6 L54 8 L51 24 L51.4 37 Z"/>'));
+  if (id === 'hl16') for (let i = 0; i < 5; i++) sp.push(rot(i * 72, '<path d="M46.2 37 L41.6 8.4 L46.6 7.4 L48.8 37 Z"/><path d="M51.2 37 L53.4 7.4 L58.4 8.4 L53.8 37 Z"/>'));
+  const furos = [0, 1, 2, 3, 4].map(i => { const a = (i * 72 - 90) * Math.PI / 180; return `<circle cx="${(50 + 8.5 * Math.cos(a)).toFixed(1)}" cy="${(50 + 8.5 * Math.sin(a)).toFixed(1)}" r="1.6" fill="#0b0d10"/>`; }).join('');
+  return `<svg class="pr-svg" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="#1b1e23"/><circle cx="50" cy="50" r="43.5" fill="#0b0d10" stroke="${cor}" stroke-width="3.5"/><g fill="${cor}">${sp.join('')}</g><circle cx="50" cy="50" r="13" fill="${cor}"/>${furos}<circle cx="50" cy="50" r="4.2" fill="#0b0d10"/></svg>`;
+}
 const AEROFOLIOS = [['sem', 'Sem aerofólio', false], ['gt', 'GT (original)', true], ['duckbill', 'Duckbill', null], ['evo', 'Evolution', null]];
 const PLACAS = [['original', 'Centro', 'placaCentro'], ['lado', 'Lado', 'placaLado'], [null, 'Fundo', 'placaFundo'], ['sem', 'Sem placa', 'placaSem']];
 // Carrossel horizontal de ícones com ✕ (cancelar) e ✓ (confirmar). Cada opção abre a sua escolha:
@@ -1923,9 +1942,16 @@ function renderPerso() {
       <div><b>${{ cor: 'Cor', aerofolio: 'Aerofólio', placa: 'Placa', rodas: 'Rodas', pneus: 'Pneus' }[sub] || 'Personalizar'}</b></div>
       <button class="perso-ok" data-acao="perso-confirmar" title="Confirmar" aria-label="Confirmar e salvar">${ICO.check}</button>
     </div>
-    ${sub === 'rodas' ? `<div class="perso-sub" role="radiogroup" aria-label="Cor das rodas">${CORES_RODAS.map(([v, n, amostra]) => {
+    ${sub === 'rodas' ? `<div class="perso-sub perso-rodas">
+      <small class="pr-tit">Modelo</small>
+      <div class="pr-mods" role="radiogroup" aria-label="Modelo da roda">${RODAS_MODELOS.map(([k, nome, sub2]) => { const sel = (c.rodaModelo || 'gt') === k;
+        return `<button type="button" role="radio" aria-checked="${sel}" class="${sel ? 'ativo' : ''}" data-perso="rodaModelo:${k}" title="${esc(nome)} · ${esc(sub2)}">${svgRoda(k, sel ? (cor[2] || cor[0]) : '#9aa1a8')}<b>${nome}</b><small>${sub2}</small></button>`; }).join('')}</div>
+      <small class="pr-tit">Cor</small>
+      <div class="pr-cores" role="radiogroup" aria-label="Cor das rodas">${CORES_RODAS.map(([v, n, amostra]) => {
       const sel = (c.corRodas ?? null) === v;
-      return `<button type="button" role="radio" aria-checked="${sel}" title="${n}" data-perso="corRodas:${v ?? 'null'}" class="${sel ? 'ativo' : ''}"><i style="background:${amostra || v}"></i><small>${n.replace(' (prata)', '')}</small></button>`; }).join('')}</div>` : ''}
+      return `<button type="button" role="radio" aria-checked="${sel}" title="${n}" data-perso="corRodas:${v ?? 'null'}" class="${sel ? 'ativo' : ''}"><i style="background:${amostra || v}"></i><small>${n.replace(' (prata)', '')}</small></button>`; }).join('')}</div>
+      ${c.rodaModelo === 'hl16' && medidasPneu(c).diant.endsWith('R16') ? `<p class="pr-aviso">${ICO.info}<span>Aro 16″: pneus <b>205/60 R16</b>, os de fábrica do HL/HLE — o diâmetro total é o mesmo do original, então a altura do carro e o velocímetro não mudam.</span></p>` : ''}
+      </div>` : ''}
     ${sub === 'placa' ? `<div class="perso-sub perso-placa" role="radiogroup" aria-label="Placa">${PLACAS.map(([v, n, ico]) => {
       const sel = (c.placaDianteira || 'original') === v;
       return v === null
@@ -1941,7 +1967,7 @@ function renderPerso() {
       ${item({ s: 'cor', ico: `${ICO.paleta}<i class="pi-cor" style="background:${corAtual}"></i>`, nome: 'Cor', estado: c.corPerso ? c.corPerso.toUpperCase() : 'Fábrica' })}
       ${item({ s: 'aerofolio', ico: ICO.aerofolio, nome: 'Aerofólio', estado: c.aerofolio ? 'GT' : 'Sem' })}
       ${item({ s: 'placa', ico: ICO.placa, nome: 'Placa', estado: { lado: 'Lado', sem: 'Sem' }[c.placaDianteira] || 'Centro' })}
-      ${item({ s: 'rodas', ico: `${ICO.roda}<i class="pi-cor" style="background:${cor[2] || cor[0]}"></i>`, nome: 'Rodas', estado: cor[1].replace(' (prata)', '') })}
+      ${item({ s: 'rodas', ico: `${ICO.roda}<i class="pi-cor" style="background:${cor[2] || cor[0]}"></i>`, nome: 'Rodas', estado: (RODAS_MODELOS.find(m => m[0] === (c.rodaModelo || 'gt')) || RODAS_MODELOS[0])[3] })}
       ${item({ s: 'pneus', ico: ICO.pneu, nome: 'Pneus', estado: (c.pneu || null) === (c.pneuTras || null) ? fmtMedida(c.pneu || PNEU_ORIGINAL) : 'Frente ≠ trás' })}
       <button class="perso-item bloqueado" data-acao="perso-mais" aria-disabled="true" title="Personalizar mais peças: em breve"><span class="pi-ico">${ICO.cadeado}</span><b>Mais peças</b><small>em breve</small></button>
     </div>
@@ -2806,6 +2832,15 @@ function onClique(e) {
   if (ds.perso) {   // opção do personalizar: aparece no carro, mas só é salva no ✓
     const [k, v] = ds.perso.split(':');
     ui.perso[k] = v === 'true' ? true : v === 'false' ? false : v === 'null' ? null : v;
+    if (k === 'rodaModelo') {
+      // v10.11: o modelo vem na cor de fábrica (pode trocar depois) e o pneu acompanha o aro: aro 16 → 205/60 R16 (o de fábrica
+      // do HL, mesmo diâmetro do original); voltar a uma roda 18″ com pneu aro 16 → volta ao 215/45 R18
+      const mod = RODAS_MODELOS.find(m => m[0] === v), aro16 = s => (s || PNEU_ORIGINAL).endsWith('R16');
+      if (mod) ui.perso.corRodas = mod[4];
+      if (v === 'hl16' && !(aro16(ui.perso.pneu) && aro16(ui.perso.pneuTras))) { ui.perso.pneu = ui.perso.pneuTras = '205/60R16'; ui.pneusAceitos?.add('205/60R16'); }
+      else if (v !== 'hl16' && (aro16(ui.perso.pneu) || aro16(ui.perso.pneuTras))) { ui.perso.pneu = ui.perso.pneuTras = null; }
+      ui.persoAviso = null;
+    }
     carro.setPersonalizacao({ ...cfg(), ...ui.perso });
     return renderPerso();
   }

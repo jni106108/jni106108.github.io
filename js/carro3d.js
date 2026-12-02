@@ -53,6 +53,37 @@ function criarGrade() {
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ── v10.11: rodas geradas (ver setModeloRoda) ──
+// Medidas da roda do modelo (aro 18″ no 3D), medidas na própria roda original: borda do aro 0,257, face externa a 0,161 do
+// centro do cubo e fundo a −0,039 (tala ~7″). Furação 5×114,3 mm (× 1,06, a escala do 3D) e furo central da calota.
+const RODA = { lip: 0.257, sede: 0.241, interno: 0.233, cubo: 0.08, face: 0.161, fundo: -0.039, pcd: 0.0605, furo: 0.0085, centro: 0.031 };
+// Desenhos traçados pelas fotos de frente. Cada raio: [[raio inicial, ângulo°, largura], [raio final, ângulo°, largura]];
+// concav = quanto o centro afunda em relação à borda (rodas de ET positivo são côncavas).
+const DESENHOS_RODA = {
+  // GT 18″ 2016 em diante (grafite): 10 raios que se abrem em Y perto da borda (20 pontas no aro)
+  gt16: { concav: 0.04, raios: add => { for (let i = 0; i < 10; i++) { const a = i * 36 + 90;
+    add([[0.072, a, 0.026], [0.152, a, 0.021]]);
+    add([[0.146, a, 0.017], [RODA.interno + 0.005, a - 6.5, 0.014]]);
+    add([[0.146, a, 0.017], [RODA.interno + 0.005, a + 6.5, 0.014]]); } } },
+  // HL/HLE 16″ (nacional, prata): 5 pares de raios em V estreito, juntos no cubo e separados na borda
+  hl16: { concav: 0.026, raios: add => { for (let i = 0; i < 5; i++) { const a = i * 72 + 90;
+    add([[0.072, a - 5, 0.026], [RODA.interno + 0.005, a - 7.5, 0.033]]);
+    add([[0.072, a + 5, 0.026], [RODA.interno + 0.005, a + 7.5, 0.033]]); } } },
+};
+// junta geometrias (sem índice) numa só: uma malha por parte da roda em vez de dezenas
+function juntarGeometrias(geos) {
+  const lista = geos.map(g => (g.index ? g.toNonIndexed() : g)), n = lista.reduce((t, g) => t + g.attributes.position.count, 0);
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
+  for (const g of lista) {
+    if (!g.attributes.normal) g.computeVertexNormals();
+    pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.computeBoundingBox(); out.computeBoundingSphere();
+  return out;
+}
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const cosMap = v => 0.5 - 0.5 * Math.cos(Math.PI * v);   // concentra amostras nas bordas
 
@@ -197,6 +228,10 @@ function materiais(cor) {
     cromo: new THREE.MeshStandardMaterial({ color: 0xe6e8ea, metalness: 1, roughness: 0.12 }),
     farol: new THREE.MeshPhysicalMaterial({ color: 0xc9d3dd, metalness: 0.9, roughness: 0.12, clearcoat: 1, emissive: 0x2a3a4c }),
     lanterna: new THREE.MeshPhysicalMaterial({ color: 0x8c0a10, roughness: 0.12, metalness: 0.1, clearcoat: 1, emissive: 0x2a0004 }),
+    // v10.10: lente da lanterna do modelo real, translúcida como no original: deixa ver a carcaça cromada com os refletores
+    // redondos que fica atrás dela (antes a lente opaca escondia tudo). O carro genérico (sem modelo) segue com a "lanterna" opaca.
+    lanternaLente: new THREE.MeshPhysicalMaterial({ color: 0xb01018, roughness: 0.05, metalness: 0.1, clearcoat: 1, emissive: 0x3a0006, transparent: true, opacity: 0.5 }),
+    cromoLanterna: new THREE.MeshStandardMaterial({ color: 0xc9ccd1, metalness: 1, roughness: 0.18 }),   // carcaça atrás da lente (um pouco mais escura que o cromo)
     pneu: new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.9 }),
     roda: new THREE.MeshStandardMaterial({ color: 0xa3a9b0, metalness: 0.9, roughness: 0.26 }),
     disco: new THREE.MeshStandardMaterial({ color: 0x7c7f83, metalness: 0.85, roughness: 0.42 }),
@@ -377,7 +412,7 @@ export class Carro3D {
   // Peças do GLB: o nome de cada malha é "zona|instância|material"
   _corpoGLB(gltf) {
     const M = this.M;
-    const MAT = { carpaint: M.pintura, black: M.preto, chrome: M.cromo, clearglass: M.lente, windowglass: M.vidro, redglass: M.lanterna,
+    const MAT = { carpaint: M.pintura, black: M.preto, chrome: M.cromo, clearglass: M.lente, windowglass: M.vidro, redglass: M.lanternaLente,
       orangeglass: M.pisca, mirror: M.espelho, interior: M.tecido, tire: M.pneu, material: M.roda, brakedisk: M.disco, mattemetal: M.aluminio, placa: M.placa };
     const CORPO = new Set(['capo', 'parachoque_d', 'farois', 'paralamas', 'porta_d', 'porta_t', 'retrovisores', 'parabrisa', 'teto', 'vidro_t', 'porta_malas', 'lanternas', 'parachoque_t', 'lateral_t']);
     const porChave = {};   // "zona|inst" → malhas
@@ -393,7 +428,9 @@ export class Carro3D {
       // a pintura da tampa traseira traz o aerofólio junto: separa-o para poder tirar/pôr (personalização)
       const geos = zona === 'porta_malas' && mat === 'carpaint' ? separarAerofolio(o.geometry) : [o.geometry];
       geos.forEach((geo, k) => {
-        const m = this._m(geo, MAT[mat] || M.preto, zona, { corpo: CORPO.has(zona), sombra: mat !== 'windowglass' && mat !== 'clearglass' });
+        const base = zona === 'lanternas' && mat === 'chrome' ? M.cromoLanterna : MAT[mat] || M.preto;
+        const m = this._m(geo, base, zona, { corpo: CORPO.has(zona), sombra: mat !== 'windowglass' && mat !== 'clearglass' && mat !== 'redglass' });
+        if (mat === 'redglass') m.renderOrder = 2;   // a lente translúcida desenha depois da carcaça que fica atrás dela
         m.userData.inst = inst || null; m.userData.mat = mat;
         m.material.side = THREE.DoubleSide;   // painéis do modelo são cascas finas (capô aberto mostra o lado de baixo)
         if (k === 1) (this.aerofolios ||= []).push(m);
@@ -1090,13 +1127,16 @@ export class Carro3D {
   // Personalização: { aerofolio: bool, corRodas: '#hex' | null (original), pneu: '205/60R16' | null (original) }.
   // Antes do modelo carregar, só guarda.
   // v10.1: pneu = dianteiros, pneuTras = traseiros (sem pneuTras = mesma medida da frente, como na v10)
-  setPersonalizacao({ aerofolio = true, corRodas = null, placaDianteira = 'original', pneu = null, pneuTras } = {}) {
+  setPersonalizacao({ aerofolio = true, corRodas = null, placaDianteira = 'original', pneu = null, pneuTras, rodaModelo = 'gt' } = {}) {
     if (pneuTras === undefined) pneuTras = pneu;
-    this._perso = { aerofolio, corRodas, placaDianteira, pneu, pneuTras };
+    this._perso = { aerofolio, corRodas, placaDianteira, pneu, pneuTras, rodaModelo };
     this._caixasFoco = {};   // aerofólio, placa e pneus mudam o tamanho das peças: mede de novo no próximo foco
     for (const m of this.aerofolios || []) m.visible = aerofolio;
     if (!this.raiz) return;
     const chave = `${pneu || ''}|${pneuTras || ''}`;
+    if (this._rodasGLB && rodaModelo !== (this._modeloRoda ?? 'gt')) {
+      try { this.setModeloRoda(rodaModelo); } catch (e) { console.warn('Roda', e); }
+    }
     if (this._rodasGLB && chave !== (this._chavePneu ?? '|')) {
       try { this.setPneu(pneu, pneuTras); } catch (e) { console.warn('Pneu', e); }
     }
@@ -1126,7 +1166,12 @@ export class Carro3D {
       for (const t of r.pneusGLB) this._deformarPneu(t, r, kr, R, kz);
       const dy = R - r.raio;
       this._posBase(r.grupo, r.yBase + dy);
-      const f = this._freiosGLB?.[inst]; if (f) this._posBase(f, (f.userData.yBase ??= f.position.y) + dy);
+      const f = this._freiosGLB?.[inst];
+      if (f) {
+        this._posBase(f, (f.userData.yBase ??= f.position.y) + dy);
+        // v10.11: aro menor que 18″ = disco e pinça menores (como nos carros de aro 16); senão a pinça atravessaria o tambor
+        const kf = Math.min(1, kr); f.scale.set(kf, kf, 1);
+      }
     }
     this._calcularCentros();
     this._aplicarMateriais();
@@ -1163,6 +1208,93 @@ export class Carro3D {
     }
     pos.needsUpdate = true; if (N) nrm.needsUpdate = true;
     g.computeBoundingBox(); g.computeBoundingSphere();
+  }
+  // ── v10.11: rodas por desenho (Personalizar → Rodas → Modelo) ──
+  // 'gt' = a roda do próprio modelo (GT 18″ 2011–2015). As outras são geradas aqui, nas medidas da roda do modelo,
+  // e entram no mesmo subgrupo "aro" da roda original: ficam no mesmo cubo e no mesmo eixo, acompanham o aro e a largura
+  // do pneu escolhido (setPneu escala o subgrupo) e as animações (abrir freios/suspensão). Da roda original só some o aro
+  // (aro, centro cromado e cubo); a peça preta da caixa de roda continua.
+  setModeloRoda(id = 'gt') {
+    this._modeloRoda = id;
+    for (const [inst, r] of Object.entries(this._rodasGLB || {})) {
+      r.orig ||= r.aro.children.filter(m => m.isMesh && m.userData.mat !== 'black');
+      r.desenhos ||= {};
+      if (id !== 'gt' && !r.desenhos[id] && DESENHOS_RODA[id]) r.desenhos[id] = this._gerarRoda(DESENHOS_RODA[id], r, inst);
+      for (const m of r.orig) m.visible = id === 'gt' || !DESENHOS_RODA[id];
+      for (const [k, g] of Object.entries(r.desenhos)) g.visible = k === id;
+    }
+    this._caixasFoco = {};
+    this._aplicarMateriais();
+  }
+  // Monta uma roda: tambor (perfil girado), raios (contorno extrudado com a face côncava), disco do cubo com 5 furos
+  // (furação 5×114,3), porcas e a calota com o losango triplo. Medidas em unidades do 3D (o pneu do modelo é ~6% maior que o real).
+  _gerarRoda(d, r, inst) {
+    const M = this.M, s = Math.sign(r.centro.z) || 1, R = RODA, g = new THREE.Group(); r.aro.add(g);
+    // frente da face na distância r do centro: a parte de fora fica na borda do aro e o centro afunda (concavidade)
+    const vao = R.interno - R.cubo;
+    const frente = rr => R.face - 0.012 - d.concav * Math.pow(1 - clamp((rr - R.cubo) / vao, 0, 1), 1.3);
+    const inclin = rr => { const t = clamp((rr - R.cubo) / vao, 0, 1); return t >= 1 ? 0 : d.concav * 1.3 * Math.pow(1 - t, 0.3) / vao; };   // derivada de frente
+    const curvar = (geo, esp) => {   // extrusão (z de 0 a esp) → face curva, do lado de fora da roda (s)
+      const p = geo.attributes.position, zOrig = new Float32Array(p.count);
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); zOrig[i] = z; p.setZ(i, s * (frente(Math.hypot(x, y)) - (esp - z))); }
+      geo.computeVertexNormals();
+      // a face da frente (tampa da extrusão) ganha a normal da superfície curva: sem isso os triângulos ficam facetados ("cristal")
+      const n = geo.attributes.normal;
+      for (let i = 0; i < p.count; i++) {
+        if (zOrig[i] < esp - 1e-5) continue;
+        const x = p.getX(i), y = p.getY(i), rr = Math.hypot(x, y) || 1e-6, f = inclin(rr), k = Math.hypot(f, 1);
+        n.setXYZ(i, -f * x / rr / k, -f * y / rr / k, s / k);
+      }
+      return geo;
+    };
+    const extr = { depth: 0.02, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.0025, bevelSegments: 1, curveSegments: 6 };
+    // raio: [[r0, ângulo0°, largura0], [r1, ângulo1°, largura1]] (a curva entre os dois pontos é uma reta em coordenadas polares)
+    const pecas = [];
+    d.raios(([[r0, a0, w0], [r1, a1, w1]]) => {
+      const n = 7, esq = [], dir = [], P = t => { const rr = lerp(r0, r1, t), a = THREE.MathUtils.degToRad(lerp(a0, a1, t)); return new THREE.Vector2(rr * Math.cos(a), rr * Math.sin(a)); };
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, c = P(t), tg = P(Math.min(1, t + 0.02)).sub(P(Math.max(0, t - 0.02))).normalize(), nn = new THREE.Vector2(-tg.y, tg.x), w = lerp(w0, w1, t) / 2;
+        esq.push(c.clone().addScaledVector(nn, w)); dir.push(c.clone().addScaledVector(nn, -w));
+      }
+      pecas.push(curvar(new THREE.ExtrudeGeometry(new THREE.Shape([...esq, ...dir.reverse()]), extr), extr.depth + extr.bevelThickness));
+    });
+    // disco do cubo com os furos das porcas e do centro
+    const disco = new THREE.Shape().absarc(0, 0, R.cubo + 0.008, 0, Math.PI * 2);
+    for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 + Math.PI / 2; disco.holes.push(new THREE.Path().absarc(R.pcd * Math.cos(a), R.pcd * Math.sin(a), R.furo, 0, Math.PI * 2, true)); }
+    disco.holes.push(new THREE.Path().absarc(0, 0, R.centro, 0, Math.PI * 2, true));
+    pecas.push(curvar(new THREE.ExtrudeGeometry(disco, { ...extr, depth: 0.014, curveSegments: 48 }), 0.014 + extr.bevelThickness));
+    const face = this._m(juntarGeometrias(pecas), M.roda, 'rodas', { pai: g });
+    // tambor: perfil (raio, distância da face) girado em volta do eixo
+    const perfil = [[R.sede, 0], [R.lip, 0.004], [R.lip, 0.012], [R.sede + 0.002, 0.017], [R.sede, 0.03], [R.interno - 0.006, 0.05], [R.interno - 0.006, 0.165],
+      [R.sede, 0.182], [R.lip, 0.19], [R.lip, R.face - R.fundo]].map(([rr, dd]) => new THREE.Vector2(rr, s * (R.face - dd)));
+    const tambor = new THREE.LatheGeometry(perfil, 72); tambor.rotateX(Math.PI / 2);
+    const aro = this._m(tambor, M.roda, 'rodas', { pai: g });
+    // fundo escuro atrás do cubo (os furos e a calota não deixam ver o vazio), porcas e calota
+    const zc = s * (frente(0) - 0.016);
+    const fundo = this._m(new THREE.CircleGeometry(R.cubo + 0.006, 40), M.preto, 'rodas', { pai: g }); fundo.position.z = zc - s * 0.004; if (s < 0) fundo.rotation.y = Math.PI;
+    const porcas = [];
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * 2 / 5 + Math.PI / 2, p = new THREE.CylinderGeometry(R.furo * 0.78, R.furo * 0.78, 0.02, 6); p.rotateX(Math.PI / 2);
+      p.translate(R.pcd * Math.cos(a), R.pcd * Math.sin(a), zc + s * 0.006); porcas.push(p);
+    }
+    const nuts = this._m(juntarGeometrias(porcas), M.cromo, 'rodas', { pai: g });
+    const cal = new THREE.CylinderGeometry(R.centro + 0.002, R.centro + 0.004, 0.012, 40); cal.rotateX(Math.PI / 2); cal.translate(0, 0, s * (frente(0) + 0.002));
+    const calota = this._m(cal, M.pretoBrilho, 'rodas', { pai: g });
+    const losango = new THREE.Shape([[0, 0], [0.0055, 0.0095], [0, 0.019], [-0.0055, 0.0095]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const los = [0, 1, 2].map(k => { const ge = new THREE.ExtrudeGeometry(losango, { depth: 0.002, bevelEnabled: false }); ge.rotateZ(k * Math.PI * 2 / 3 + Math.PI); return ge; });
+    const logo = this._m(juntarGeometrias(los), M.aluminio, 'rodas', { pai: g });   // metal fosco: aparece dos dois lados do carro
+    logo.position.z = s * (frente(0) + 0.008); if (s < 0) logo.rotation.y = Math.PI;
+    for (const m of [face, aro, fundo, nuts, calota, logo]) { m.userData.inst = inst; m.userData.mat = 'roda-gerada'; m.material.side = THREE.DoubleSide; }
+    return g;
+  }
+  // folga entre a pinça de freio e o tambor da roda (no aro do pneu escolhido); < 0 = encostaria
+  folgaRoda(inst = 'FD') {
+    const r = this._rodasGLB?.[inst], f = this._freiosGLB?.[inst]; if (!r || !f) return null;
+    const kr = r.aro.scale.x, interno = (RODA.interno - 0.006) * kr;
+    let max = 0; const v = new V3();
+    f.traverse(o => { if (!o.isMesh || o.userData.mat) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox;
+      for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) { v.set(x, y, 0).add(o.position); max = Math.max(max, Math.hypot(v.x, v.y)); } });
+    return +(interno - max * f.scale.x).toFixed(4);
   }
   // Personalizar → Pneus: enquadra a roda dianteira direita, quase de lado, para ver a troca de medida
   focarRoda() {
