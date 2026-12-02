@@ -103,7 +103,8 @@ modelo/lancer.glb              modelo otimizado usado pelo app
 ferramentas/preparar-modelo.html  gera o lancer.glb a partir do original
 ferramentas/dividir-manual.html   divide o manual em partes < 25 MB
 manifest.webmanifest, sw.js    app instalável e offline (PWA)
-icones/                        ícones do app
+marca/                         ícones do app, abertura e logos (ver marca/LEIA-ME.md)
+modelo/rodas/                  rodas 3D (GLB + miniatura PNG), preparadas em IA Code/lancer-ferramentas
 serve.ps1                      servidor local (PowerShell, sem instalação)
 ```
 
