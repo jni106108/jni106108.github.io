@@ -1903,3 +1903,21 @@ body.menu-descansa #chips button.on { background: color-mix(in srgb, var(--acent
 .pi-sem .luz { width: 26px; height: 26px; border-radius: 50%; background: rgba(0, 0, 0, .35); }
 .pi-sem .luz svg { width: 16px; height: 16px; }
 @media (max-width: 359px) { .rev2 .rev-cab { grid-template-columns: 40px minmax(0, 1fr) auto; } .rev2 .rev-cab .carimbo { grid-column: auto; transform: none; margin: 0; } }
+
+/* ══ v10.11 ══════════════════════════════════════════════════════════ */
+/* Personalizar → Rodas: modelo (miniatura do desenho) e cor; aviso do pneu quando o aro é 16 */
+.perso-sub.perso-rodas { flex-direction: column; align-items: stretch; gap: 6px; overflow: visible; scroll-snap-type: none; }
+.pr-tit { margin: 0 2px; font-size: 10px !important; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--txt3) !important; }
+.pr-mods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.perso-rodas .pr-mods button { flex: none !important; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 5px; border: 1.5px solid var(--borda);
+  background: var(--sup2); border-radius: 14px; color: var(--txt); min-width: 0; }
+.perso-rodas .pr-mods button.ativo { border-color: var(--acento); background: var(--acento-suave); }
+.pr-svg { width: 46px; height: 46px; }
+.pr-mods b { font-size: 11.5px; white-space: nowrap; }
+.pr-mods small { font-size: 9.5px; font-weight: 700; color: var(--txt3); white-space: nowrap; }
+.pr-cores { display: flex; gap: 2px; }
+.perso-rodas .pr-cores button { flex: 1 1 0 !important; min-width: 0; }
+.pr-aviso { display: flex; gap: 8px; align-items: flex-start; margin: 2px 0 0; padding: 7px 9px; border-radius: 11px; background: var(--acento-suave); font-size: 11.5px; line-height: 1.35; color: var(--txt); }
+.pr-aviso svg { width: 16px; height: 16px; flex: none; color: var(--acento); margin-top: 1px; }
+.largo .perso-lista > .perso-sub.perso-rodas { flex-wrap: nowrap; gap: 6px; }
+@media (max-height: 440px) { .largo .pr-svg { width: 38px; height: 38px; } .largo .pr-aviso { padding: 5px 8px; font-size: 11px; } }
