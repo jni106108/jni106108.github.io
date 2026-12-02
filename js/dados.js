@@ -55,7 +55,7 @@ const padrao = () => ({
   //      pneu = medida dos dianteiros em Personalizar ("205/60R16"); null = original (215/45 R18)
   //      pneuTras (v10.1) = medida dos traseiros; sem o campo (salvo na v10) = a mesma dos dianteiros
   // v10.1.1: corPerso = cor só do 3D (Personalizar → Cor; null = a de fábrica, do Veículo) · placaDianteira 'sem' = sem placas
-  // v10.11: rodaModelo = desenho da roda: gt (GT 18″ 2011–2015, a do modelo) | gt16 (GT 18″ 2016+) | hl16 (HL/HLE 16″)
+  // v10.11: rodaModelo = desenho da roda: gt (18″ versão 1, 2011–2015, a do modelo) | gt16 (18″ versão 2, 2016+) | hl16 (16″ HL/HLE)
   // v10.2: modoTela = auto (pelo formato da tela) | empe (sempre o layout em pé) | deitado (sempre o layout deitado, se a tela tiver largura)
   config: { tema: 'sistema', documento: 'branco', pinos: true, odometro: 'moderno', aerofolio: true, corRodas: null, placaDianteira: 'original', backupDias: 15, ultimoBackup: '',
     calibragem: null, calibragemDias: 15, pneu: null, corPerso: null, modoTela: 'auto', rodaModelo: 'gt' },

@@ -1,4 +1,4 @@
-import { Carro3D } from './carro3d.js';
+import { Carro3D, svgRodaVaos, iconeRoda } from './carro3d.js';
 import { ZONAS, ZONA_POR_ID, zonaDoGrupo, traduz, videoUrl, VEICULO_BASE, REGIOES, FILTROS, FILTRO_POR_ID, LEMBRETES_PADRAO } from './zonas.js';
 import * as D from './dados.js';
 import * as Anexos from './anexos.js';
@@ -169,8 +169,15 @@ const urlManual = pagina => {
 // Novidades de cada versão (a primeira da lista é a atual). Aparece em Configurações → Novidades e abre
 // sozinha na primeira vez que o app é aberto numa versão nova. Para publicar uma versão: acrescente no topo.
 const NOVIDADES = [
+  // (as 10.12 a 10.14, com as rodas desenhadas por código, não chegaram a ser publicadas: o que ficou delas está aqui)
+  { versao: '10.15', data: '02/12/2026', titulo: 'Rodas em 3D de verdade', itens: [
+    'As rodas 18″ versão 2 (2016 em diante) e 16″ HL/HLE agora são modelos 3D completos, com o formato real dos raios, do cubo e da borda.',
+    'Elas encaixam no pneu e no freio como a roda original, com as porcas nos furos e a calota com o losango; o modelo é baixado só na primeira vez que você escolhe a roda.',
+    'As miniaturas em Personalizar → Rodas são fotos do próprio modelo, na cor escolhida.',
+    'Os modelos de 18″ agora se chamam 18″ versão 1 (2011–2015) e 18″ versão 2 (2016 em diante), e a versão 2 vem prata de fábrica.',
+  ] },
   { versao: '10.11', data: '02/12/2026', titulo: 'Novas rodas no Personalizar', itens: [
-    'Personalizar → Rodas agora tem o modelo: GT 18″ 2011–2015 (a original), GT 18″ 2016 em diante (raios em Y) e HL/HLE 16″ (5 pares de raios).',
+    'Personalizar → Rodas agora tem o modelo: 18″ versão 1 (2011–2015, a original), 18″ versão 2 (2016 em diante, raios em Y) e 16″ HL/HLE (5 pares de raios).',
     'Cada modelo vem na cor de fábrica e aceita as mesmas cores de antes.',
     'Escolhendo o aro 16″, os pneus passam para 205/60 R16 (mesmo diâmetro do original); disco e pinça de freio acompanham o aro menor.',
   ] },
@@ -1916,9 +1923,14 @@ function abrirSubPerso(qual) {
 // Cor que aparece no 3D: a personalizada (Personalizar → Cor) ou a de fábrica (Veículo)
 const corCarro = () => cfg().corPerso || D.getEstado().veiculo.cor;
 // v10.11: modelos de roda (o 3D gera os desenhos em carro3d.js): [id, nome, detalhe, estado curto, cor de fábrica (null = prata)]
-const RODAS_MODELOS = [['gt', 'GT 18″', '2011–2015', 'GT 18″', null], ['gt16', 'GT 18″', '2016 em diante', 'GT 18″ 2016', '#4a4e54'], ['hl16', 'HL/HLE 16″', 'nacional', 'HL 16″', null]];
-// miniatura de frente do desenho (mesma ideia dos raios do 3D)
+// v10.12: nomes sem "GT" — 18″ versão 1 (a do modelo) e versão 2; os ids gravados ('gt', 'gt16', 'hl16') não mudam
+const RODAS_MODELOS = [['gt', '18″ versão 1', '2011–2015', '18″ versão 1', null], ['gt16', '18″ versão 2', '2016 em diante', '18″ versão 2', null], ['hl16', '16″', 'HL/HLE', '16″ HL/HLE', null]];
+// miniatura de frente do desenho: as rodas por vãos saem das mesmas medidas do 3D (carro3d.js); as outras, desenho à mão
 function svgRoda(id, cor) {
+  // v10.15: rodas por modelo 3D: miniatura renderizada do próprio modelo (PNG cinza usado como máscara, na cor da roda)
+  // (endereço completo: url() dentro de variável CSS resolveria a partir de css/)
+  const png = iconeRoda(id); if (png) return `<span class="pr-svg pr-png" style="--cor:${cor};--img:url('${new URL(png, location.href).href}')" aria-hidden="true"></span>`;
+  const gerada = svgRodaVaos(id, cor); if (gerada) return gerada;
   const rot = (a, d) => `<g transform="rotate(${a} 50 50)">${d}</g>`, sp = [];
   if (id === 'gt') for (let i = 0; i < 10; i++) sp.push(rot(i * 36, '<path d="M48.4 37 Q46 22 43.6 8.5 L48.2 7.6 Q50.2 22 51.6 37 Z"/>'));
   if (id === 'gt16') for (let i = 0; i < 10; i++) sp.push(rot(i * 36, '<path d="M48.6 37 L49 24 L46 8 L48.4 7.6 L50 19 L51.6 7.6 L54 8 L51 24 L51.4 37 Z"/>'));
