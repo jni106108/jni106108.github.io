@@ -1,4 +1,4 @@
-import { Carro3D, svgRodaVaos, iconeRoda } from './carro3d.js';
+import { Carro3D, iconeRoda } from './carro3d.js';
 import { ZONAS, ZONA_POR_ID, zonaDoGrupo, traduz, videoUrl, VEICULO_BASE, REGIOES, FILTROS, FILTRO_POR_ID, LEMBRETES_PADRAO } from './zonas.js';
 import * as D from './dados.js';
 import * as Anexos from './anexos.js';
@@ -1925,16 +1925,13 @@ const corCarro = () => cfg().corPerso || D.getEstado().veiculo.cor;
 // v10.11: modelos de roda (o 3D gera os desenhos em carro3d.js): [id, nome, detalhe, estado curto, cor de fábrica (null = prata)]
 // v10.12: nomes sem "GT" — 18″ versão 1 (a do modelo) e versão 2; os ids gravados ('gt', 'gt16', 'hl16') não mudam
 const RODAS_MODELOS = [['gt', '18″ versão 1', '2011–2015', '18″ versão 1', null], ['gt16', '18″ versão 2', '2016 em diante', '18″ versão 2', null], ['hl16', '16″', 'HL/HLE', '16″ HL/HLE', null]];
-// miniatura de frente do desenho: as rodas por vãos saem das mesmas medidas do 3D (carro3d.js); as outras, desenho à mão
+// miniatura de frente: rodas por modelo 3D = PNG do próprio modelo; a 18″ versão 1 (a roda do modelo do carro) = desenho à mão
 function svgRoda(id, cor) {
   // v10.15: rodas por modelo 3D: miniatura renderizada do próprio modelo (PNG cinza usado como máscara, na cor da roda)
   // (endereço completo: url() dentro de variável CSS resolveria a partir de css/)
   const png = iconeRoda(id); if (png) return `<span class="pr-svg pr-png" style="--cor:${cor};--img:url('${new URL(png, location.href).href}')" aria-hidden="true"></span>`;
-  const gerada = svgRodaVaos(id, cor); if (gerada) return gerada;
   const rot = (a, d) => `<g transform="rotate(${a} 50 50)">${d}</g>`, sp = [];
   if (id === 'gt') for (let i = 0; i < 10; i++) sp.push(rot(i * 36, '<path d="M48.4 37 Q46 22 43.6 8.5 L48.2 7.6 Q50.2 22 51.6 37 Z"/>'));
-  if (id === 'gt16') for (let i = 0; i < 10; i++) sp.push(rot(i * 36, '<path d="M48.6 37 L49 24 L46 8 L48.4 7.6 L50 19 L51.6 7.6 L54 8 L51 24 L51.4 37 Z"/>'));
-  if (id === 'hl16') for (let i = 0; i < 5; i++) sp.push(rot(i * 72, '<path d="M46.2 37 L41.6 8.4 L46.6 7.4 L48.8 37 Z"/><path d="M51.2 37 L53.4 7.4 L58.4 8.4 L53.8 37 Z"/>'));
   const furos = [0, 1, 2, 3, 4].map(i => { const a = (i * 72 - 90) * Math.PI / 180; return `<circle cx="${(50 + 8.5 * Math.cos(a)).toFixed(1)}" cy="${(50 + 8.5 * Math.sin(a)).toFixed(1)}" r="1.6" fill="#0b0d10"/>`; }).join('');
   return `<svg class="pr-svg" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="#1b1e23"/><circle cx="50" cy="50" r="43.5" fill="#0b0d10" stroke="${cor}" stroke-width="3.5"/><g fill="${cor}">${sp.join('')}</g><circle cx="50" cy="50" r="13" fill="${cor}"/>${furos}<circle cx="50" cy="50" r="4.2" fill="#0b0d10"/></svg>`;
 }

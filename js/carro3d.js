@@ -58,187 +58,16 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Medidas da roda do modelo (aro 18″ no 3D), medidas na própria roda original: borda do aro 0,257, face externa a 0,161 do
 // centro do cubo e fundo a −0,039 (tala ~7″). Furação 5×114,3 mm (× 1,06, a escala do 3D) e furo central da calota.
 const RODA = { lip: 0.257, sede: 0.241, interno: 0.233, cubo: 0.08, face: 0.161, fundo: -0.039, pcd: 0.0605, furo: 0.0085, centro: 0.031 };
-// Desenhos de roda. v10.15: por modelo 3D (glb), preparado por ferramentas/rodas-preparar.py na cópia de teste (face e lábio
+// Desenhos de roda (v10.15): por modelo 3D (glb), preparado por rodas-preparar.py em IA Code/lancer-ferramentas (face e lábio
 // da frente da roda baixada, girada para os furos casarem com as porcas, simplificada e em unidades do aro; medidas nos extras).
-// Ainda aceitos (sem uso hoje): por vãos (v10.12, ver faceVaos) e por raios (v10.11, ver _gerarRoda).
 const DESENHOS_RODA = {
   // 18″ versão 2 (2016 em diante) e 16″ HL/HLE: modelos gerados pelo usuário no Meshy AI (fotos de referência em
-  // lancer-garagem-teste/ferramentas/referencias-rodas). rev → ?r= na URL (o GLB fica no cache "pesado": suba ao refazer)
+  // lancer-ferramentas/referencias-rodas). rev → ?r= na URL (o GLB fica no cache "pesado": suba ao refazer)
   gt16: { glb: 'modelo/rodas/v2-18.glb', rev: 2 },
   hl16: { glb: 'modelo/rodas/hl-16.glb', rev: 2 },
 };
 // miniatura de uma roda por modelo 3D (PNG em tons de cinza, pintado pela cor da roda com máscara); null = desenho em SVG
 export const iconeRoda = id => { const d = DESENHOS_RODA[id]; return d?.glb ? d.glb.replace(/\.glb$/, '.png') + '?r=' + d.rev : null; };
-// Face da roda pelos vãos: malha polar no meio setor (linhas em ρ, colunas entre as bordas dos dois vãos vizinhos), com a
-// concavidade e a crista; nas bordas, canto arredondado e parede. Depois espelha e gira para os n setores, e junta o disco
-// do cubo (furos das porcas e do centro) e os ressaltos das porcas. s = lado do carro (+1 direito, −1 esquerdo).
-const _facesVaos = {};
-function faceVaos(id, s) {
-  const chave = id + s; if (_facesVaos[chave]) return _facesVaos[chave];
-  const d = DESENHOS_RODA[id], R = RODA, LIP = R.lip, meio = 180 / d.n, rad = Math.PI / 180, e = 0.08;
-  const vaos = [...d.vaos];
-  if (vaos[0][0] > 0) vaos.unshift([0, () => 0]);
-  if (vaos[vaos.length - 1][0] < meio) vaos.push([meio, () => 0]);
-  const borda = (v, rho, lado) => v[0] + lado * Math.asin(Math.min(1, Math.max(0, v[1](rho)) / rho)) / rad;
-  const bordas = rho => vaos.flatMap(v => [borda(v, rho, 1), borda(v, rho, -1)]);
-  // linhas: passo fixo, refinado onde alguma borda anda depressa (pontas arredondadas dos vãos)
-  const NL = d.linhas || 56; let rows = []; for (let k = 0; k <= NL; k++) rows.push(d.r0 + (d.r1 - d.r0) * k / NL);
-  // bacia (afundamento côncavo perto da borda): linhas a cada 0,011 na faixa dela, para a curva não sair facetada
-  if (d.bacia) { for (let r = 0.78; r < d.r1 - 0.005; r += 0.011) rows.push(r); rows = [...new Set(rows)].sort((a, b) => a - b); }
-  for (let passe = 0; passe < 5; passe++) {
-    const nr = [rows[0]];
-    for (let i = 1; i < rows.length; i++) {
-      const a = bordas(rows[i - 1]), b = bordas(rows[i]);
-      if (a.some((x, j) => Math.abs(x - b[j]) * rad * rows[i] > 0.01)) nr.push((rows[i - 1] + rows[i]) / 2);
-      nr.push(rows[i]);
-    }
-    rows = nr;
-  }
-  const NC = d.picoCrista || d.bacia ? 12 : 10, K = 2, rf = d.canto, pos = [], nor = [];   // aresta que anda: mais colunas
-  const V = (x, y, z) => new V3(x, y, z);
-  const quad = (a, b, c, dd) => { for (const [p, n] of [a, b, c, a, c, dd]) { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); } };
-  for (let k = 0; k < vaos.length - 1; k++) {
-    // tampa: P[i][j]
-    const P = rows.map(rho => {
-      const a0 = borda(vaos[k], rho, 1), a1 = borda(vaos[k + 1], rho, -1), cr = d.crista ? d.crista(rho, k) : 0, zr = R.face - d.prof(rho);
-      // c = posição da aresta entre as duas bordas; metade das colunas de cada lado dela, para sempre haver uma coluna em cima
-      // da aresta (com a aresta andando na diagonal, o pico pulava de coluna em coluna: brilho em escadinha)
-      const c = d.picoCrista ? d.picoCrista(rho, k) : 0.5, h = NC / 2;
-      return Array.from({ length: NC + 1 }, (_, j) => {
-        const u = j <= h ? c * j / h : c + (1 - c) * (j - h) / h, a = lerp(a0, a1, u) * rad, v = j / h - 1;
-        const rid = (Math.sqrt(1 + e * e) - Math.sqrt(v * v + e * e)) / (Math.sqrt(1 + e * e) - e);
-        const z = zr - (d.bacia ? d.bacia(rho, a / rad) : 0);   // v10.14: bacia = afundamento local (côncavo) na face
-        return V(rho * LIP * Math.cos(a), rho * LIP * Math.sin(a), s * (z + cr * rid));
-      });
-    });
-    const NI = rows.length - 1;
-    const N = P.map((linha, i) => linha.map((p, j) => {
-      const ti = P[Math.min(NI, i + 1)][j].clone().sub(P[Math.max(0, i - 1)][j]);
-      const tj = P[i][Math.min(NC, j + 1)].clone().sub(P[i][Math.max(0, j - 1)]);
-      const n = ti.cross(tj); if (n.lengthSq() < 1e-16) return null;   // colunas juntas (aresta na borda): usa a vizinha
-      n.normalize(); return n.z * s < 0 ? n.negate() : n;
-    }));
-    for (const linha of N) for (let j = 0; j <= NC; j++) if (!linha[j]) {
-      let q = 1; while (!linha[j - q] && !linha[j + q] && q <= NC) q++;
-      linha[j] = (linha[j - q] || linha[j + q] || V(0, 0, s)).clone();
-    }
-    for (let i = 0; i < NI; i++) for (let j = 0; j < NC; j++)
-      quad([P[i][j], N[i][j]], [P[i + 1][j], N[i + 1][j]], [P[i + 1][j + 1], N[i + 1][j + 1]], [P[i][j + 1], N[i][j + 1]]);
-    // bordas: j = 0 (vão k, para o lado de ângulo menor) e j = NC (vão k+1, para o lado de ângulo maior)
-    for (const [j, vao] of [[0, vaos[k]], [NC, vaos[k + 1]]]) {
-      const perfis = rows.map((rho, i) => {
-        const E = P[i][j], n = N[i][j], t = P[Math.min(NI, i + 1)][j].clone().sub(P[Math.max(0, i - 1)][j]);
-        // O = para dentro do vão: dos dois sentidos, fica o que leva mais para dentro dele (nas pontas arredondadas o vão fica
-        // para fora do raio, não para o lado, e o teste pelo sentido do giro trocava de lado de uma linha para outra: serrilhado)
-        const O = V(-t.y, t.x, 0).normalize(), dentro = q => { const rr = Math.hypot(q.x, q.y) / LIP, aa = Math.atan2(q.y, q.x) - vao[0] * rad;
-          return Math.max(0, vao[1](rr)) - rr * Math.abs(Math.sin(aa)); };
-        if (dentro(E.clone().addScaledVector(O, -0.0003)) > dentro(E.clone().addScaledVector(O, 0.0003))) O.negate();
-        // canto arredondado: no máximo 40% da meia largura do vão (perto das pontas os cantos dos dois lados se cruzavam)
-        const pts = [], rc = Math.min(rf, 0.4 * Math.max(0, vao[1](rho)) * LIP);
-        for (let q = 0; q <= K; q++) {
-          const al = q / K * Math.PI / 2;
-          pts.push([E.clone().addScaledVector(O, rc * Math.sin(al)).addScaledVector(n, -rc * (1 - Math.cos(al))), n.clone().multiplyScalar(Math.cos(al)).addScaledVector(O, Math.sin(al)).normalize()]);
-        }
-        const fim = pts[K][0].clone(); fim.z -= s * (d.espessura - rc); pts.push([fim, O.clone()]);
-        return { pts, aberto: vao[1](rho) > 1e-6 };
-      });
-      for (let i = 0; i < NI; i++) {
-        if (!perfis[i].aberto && !perfis[i + 1].aberto) continue;
-        const A0 = perfis[i].pts, B0 = perfis[i + 1].pts;
-        for (let q = 0; q < A0.length - 1; q++) quad(A0[q], B0[q], B0[q + 1], A0[q + 1]);
-      }
-    }
-  }
-  // v10.13: peça triangular rebaixada no fim das janelas centradas nas linhas de espelho (meia peça aqui, a outra metade sai no
-  // espelho): base na largura toda da janela em teia.de, ponta em teia.ate, furo em triângulo e uma borda curta para trás
-  if (d.teia) {
-    const t = d.teia, NR = 24, NT = 6, [h0, h1, hb] = t.furo, esp = 0.006;
-    for (const v of vaos) {
-      if ((v[0] !== 0 && v[0] !== meio) || !(v[1](t.de + 0.01) > 0)) continue;
-      const sg = v[0] === 0 ? 1 : -1, P = [], AH = [];
-      for (let i = 0; i <= NR; i++) {
-        const rho = lerp(t.de, t.ate, i / NR), f = (t.ate - rho) / (t.ate - t.de);
-        const aw = Math.asin(Math.min(1, Math.max(0, v[1](rho)) / rho)) / rad * f;
-        const hw = rho > h0 && rho < h1 ? hb * (h1 - rho) / (h1 - h0) : 0, ah = Math.min(aw, Math.asin(Math.min(1, hw / rho)) / rad);
-        AH.push(ah);
-        const z = R.face - d.prof(rho) - lerp(t.fundo[0], t.fundo[1], 1 - f);
-        P.push(Array.from({ length: NT + 1 }, (_, j) => { const a = (v[0] + sg * lerp(ah, aw, j / NT)) * rad; return V(rho * LIP * Math.cos(a), rho * LIP * Math.sin(a), s * z); }));
-      }
-      const N = P.map((linha, i) => linha.map((p, j) => {
-        const ti = P[Math.min(NR, i + 1)][j].clone().sub(P[Math.max(0, i - 1)][j]);
-        const tj = P[i][Math.min(NT, j + 1)].clone().sub(P[i][Math.max(0, j - 1)]);
-        const n = ti.cross(tj); if (n.lengthSq() < 1e-16) return V(0, 0, s);
-        n.normalize(); return n.z * s < 0 ? n.negate() : n;
-      }));
-      for (let i = 0; i < NR; i++) for (let j = 0; j < NT; j++)
-        quad([P[i][j], N[i][j]], [P[i + 1][j], N[i + 1][j]], [P[i + 1][j + 1], N[i + 1][j + 1]], [P[i][j + 1], N[i][j + 1]]);
-      // bordas para trás: lado de fora (j = NT), furo (j = 0, onde abre) e a base (i = 0)
-      const atras = p => V(p.x, p.y, p.z - s * esp);
-      const lateral = (p, fora) => { const a = Math.atan2(p.y, p.x); return V(-Math.sin(a) * sg * fora, Math.cos(a) * sg * fora, 0); };
-      for (let i = 0; i < NR; i++) {
-        for (const [j, fora] of [[NT, 1], [0, -1]]) {
-          const A = P[i][j], B = P[i + 1][j];
-          if (j === 0 && !(AH[i] > 0) && !(AH[i + 1] > 0)) continue;   // sem furo nesta faixa
-          const nA = lateral(A, fora), nB = lateral(B, fora);
-          quad([A, nA], [B, nB], [atras(B), nB], [atras(A), nA]);
-        }
-      }
-      const base = P[0], nb = p => { const a = Math.atan2(p.y, p.x); return V(-Math.cos(a), -Math.sin(a), 0); };
-      for (let j = 0; j < NT; j++) quad([base[j], nb(base[j])], [base[j + 1], nb(base[j + 1])], [atras(base[j + 1]), nb(base[j + 1])], [atras(base[j]), nb(base[j])]);
-    }
-  }
-  // cópias: n setores × (meio setor + espelho), girados para a linha das porcas (furo de cima = 90°)
-  const nTri = pos.length, fp = new Float32Array(nTri * d.n * 2), fn = new Float32Array(nTri * d.n * 2);
-  let o = 0;
-  for (let m = 0; m < d.n; m++) for (const esp of [1, -1]) {
-    const a = (90 + m * 360 / d.n) * rad, c = Math.cos(a), sn = Math.sin(a);
-    for (let i = 0; i < nTri; i += 3) {
-      const x = pos[i], y = pos[i + 1] * esp, nx = nor[i], ny = nor[i + 1] * esp;
-      fp[o] = x * c - y * sn; fp[o + 1] = x * sn + y * c; fp[o + 2] = pos[i + 2];
-      fn[o] = nx * c - ny * sn; fn[o + 1] = nx * sn + ny * c; fn[o + 2] = nor[i + 2]; o += 3;
-    }
-  }
-  const malha = new THREE.BufferGeometry();
-  malha.setAttribute('position', new THREE.BufferAttribute(fp, 3)); malha.setAttribute('normal', new THREE.BufferAttribute(fn, 3));
-  // disco do cubo (plano, na fundura de r0), com os furos das porcas e do centro
-  const zc = R.face - d.prof(d.r0), rc = d.r0 * LIP + 0.0004;
-  const disco = new THREE.Shape().absarc(0, 0, rc, 0, Math.PI * 2);
-  const rFuro = d.bolsao ? d.bolsao[0] + 0.0008 : R.furo;   // v10.13: com rebaixo, o disco abre na largura do rebaixo
-  for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 + Math.PI / 2; disco.holes.push(new THREE.Path().absarc(R.pcd * Math.cos(a), R.pcd * Math.sin(a), rFuro, 0, Math.PI * 2, true)); }
-  disco.holes.push(new THREE.Path().absarc(0, 0, R.centro, 0, Math.PI * 2, true));
-  const cubo = new THREE.ExtrudeGeometry(disco, { depth: 0.014, bevelEnabled: false, curveSegments: 40 });
-  cubo.translate(0, 0, zc - 0.014);
-  // ressaltos das porcas: anel com chanfro em volta de cada furo (perfil de fora para dentro, para as normais saírem certas);
-  // ou rebaixo: parede descendo, fundo plano e o furo
-  const rb = d.ressalto, h = 0.0055, [rp, dp] = d.bolsao || [];
-  const perfil = (d.bolsao
-    ? [[rp + 0.0008, 0], [rp, -0.0008], [rp, -dp], [R.furo + 0.0012, -dp], [R.furo, -dp - 0.0012], [R.furo, -0.012]]
-    : [[rb, -0.002], [rb, h - 0.002], [rb - 0.002, h], [R.furo + 0.0012, h], [R.furo, h - 0.0012], [R.furo, -0.01]]).map(([x, y]) => new THREE.Vector2(x, y));
-  const ressaltos = [0, 1, 2, 3, 4].map(i => {
-    const a = i * Math.PI * 2 / 5 + Math.PI / 2, g = new THREE.LatheGeometry(perfil, 28);
-    g.rotateX(Math.PI / 2); g.translate(R.pcd * Math.cos(a), R.pcd * Math.sin(a), zc); return g;
-  });
-  // v10.14: face convexa: o cubo fica bem à frente do ponto de fixação, então ganha um corpo (tubo) até lá; e as pontas dos
-  // raios ficam abaixo da borda, ligadas a ela pela parede de dentro do aro (perfis de baixo para cima no tubo e de cima para
-  // baixo na parede, para as normais saírem para o lado visível)
-  const pecas = [cubo, ...ressaltos], fixa = 0.1;
-  if (zc - 0.014 > fixa + 0.002) {
-    const tubo = new THREE.LatheGeometry([[rc, fixa], [rc, zc - 0.014]].map(([x, y]) => new THREE.Vector2(x, y)), 48);
-    tubo.rotateX(Math.PI / 2); pecas.push(tubo);
-  }
-  const degrau = d.prof(d.r1);
-  if (degrau > 0.002) {
-    const rr = d.r1 * LIP, zb = R.face - degrau - 0.003;
-    const parede = new THREE.LatheGeometry([[rr, R.face], [rr, zb]].map(([x, y]) => new THREE.Vector2(x, y)), 96);
-    parede.rotateX(Math.PI / 2); pecas.push(parede);
-  }
-  const extra = juntarGeometrias(pecas);
-  if (s < 0) extra.scale(1, 1, -1);
-  const tudo = juntarGeometrias([malha, extra]);
-  orientarTriangulos(tudo);
-  tudo.userData.zCubo = zc;
-  return (_facesVaos[chave] = tudo);
-}
 // a frente de cada triângulo passa a concordar com a normal dos vértices (com DoubleSide o three inverte a luz pelo lado visto)
 function orientarTriangulos(geo) {
   const p = geo.attributes.position.array, n = geo.attributes.normal.array;
@@ -248,61 +77,6 @@ function orientarTriangulos(geo) {
     const sx = n[t] + n[t + 3] + n[t + 6], sy = n[t + 1] + n[t + 4] + n[t + 7], sz = n[t + 2] + n[t + 5] + n[t + 8];
     if (cx * sx + cy * sy + cz * sz < 0) for (const arr of [p, n]) for (let k = 0; k < 3; k++) { const tmp = arr[t + 3 + k]; arr[t + 3 + k] = arr[t + 6 + k]; arr[t + 6 + k] = tmp; }
   }
-}
-// Miniatura de frente (viewBox 100×100) de uma roda desenhada por vãos, nas mesmas medidas do 3D: disco na cor da roda,
-// vãos escuros, meia face de cada raio sombreada (a crista) e o cubo com os ressaltos e a calota. null = sem desenho por vãos.
-export function svgRodaVaos(id, cor) {
-  const d = DESENHOS_RODA[id]; if (!d?.vaos) return null;
-  const K = 44, meio = 180 / d.n, rad = Math.PI / 180, f = v => v.toFixed(1);
-  const pt = (rho, ang) => `${f(50 + rho * K * Math.cos(ang * rad))} ${f(50 + rho * K * Math.sin(ang * rad))}`;
-  const borda = (v, rho, lado) => v[0] + lado * Math.asin(Math.min(1, Math.max(0, v[1](rho)) / rho)) / rad;
-  const passos = Array.from({ length: 121 }, (_, i) => d.r0 + (d.r1 - d.r0) * i / 120);
-  const vaos = [...d.vaos];   // como em faceVaos: bordas fechadas nas linhas de espelho, se faltarem
-  if (vaos[0][0] > 0) vaos.unshift([0, () => 0]);
-  if (vaos[vaos.length - 1][0] < meio) vaos.push([meio, () => 0]);
-  const buracos = [], sombras = [], teias = [], furosTeia = [];
-  const fx = passos.filter(rho => d.crista(rho) > 0.0015);
-  for (let m = 0; m < d.n; m++) {
-    const base = -90 + m * 360 / d.n;   // furo de cima (no SVG o y cresce para baixo)
-    for (const v of d.vaos) for (const lado of v[0] > 0 && v[0] < meio ? [1, -1] : [1]) {   // vão fora do espelho: dos dois lados
-      // um vão pode ter mais de um trecho aberto (janela e triângulo): um contorno por trecho
-      const trechos = []; let atual = null;
-      for (const rho of passos) { if (v[1](rho) > 1e-4) (atual ||= (trechos.push([]), trechos[trechos.length - 1])).push(rho); else atual = null; }
-      for (const ab of trechos) {
-        const ida = ab.map(rho => pt(rho, base + lado * borda(v, rho, 1))), volta = ab.slice().reverse().map(rho => pt(rho, base + lado * borda(v, rho, -1)));
-        buracos.push(`M${ida.join('L')}L${volta.join('L')}Z`);
-      }
-    }
-    // sombra: de cada aresta até uma das bordas do raio, sempre para o mesmo lado de giro (luz vindo de um lado só)
-    for (let k = 0; k < vaos.length - 1; k++) for (const esp of [1, -1]) {
-      const c = rho => (d.picoCrista ? d.picoCrista(rho, k) : 0.5);
-      const e0 = rho => borda(vaos[k], rho, 1), e1 = rho => borda(vaos[k + 1], rho, -1);
-      const aresta = fx.map(rho => pt(rho, base + esp * lerp(e0(rho), e1(rho), c(rho))));
-      const fora = fx.slice().reverse().map(rho => pt(rho, base + esp * (esp > 0 ? e1(rho) : e0(rho))));
-      sombras.push(`M${aresta.join('L')}L${fora.join('L')}Z`);
-    }
-    // peça rebaixada no fim das janelas (o "A"), com o furo em triângulo
-    if (d.teia) for (const v of d.vaos) {
-      if ((v[0] !== 0 && v[0] !== meio) || !(v[1](d.teia.de + 0.01) > 0)) continue;
-      const t = d.teia, rs = Array.from({ length: 13 }, (_, i) => lerp(t.de, t.ate, i / 12));
-      const aw = rho => Math.asin(Math.min(1, Math.max(0, v[1](rho)) / rho)) / rad * (t.ate - rho) / (t.ate - t.de);
-      teias.push(`M${rs.map(rho => pt(rho, base + v[0] + aw(rho))).join('L')}L${rs.slice().reverse().map(rho => pt(rho, base + v[0] - aw(rho))).join('L')}Z`);
-      const [h0, h1, hb] = t.furo, ah = Math.asin(hb / h0) / rad;
-      furosTeia.push(`M${pt(h0, base + v[0] - ah)}L${pt(h1, base + v[0])}L${pt(h0, base + v[0] + ah)}Z`);
-    }
-  }
-  const furos = [0, 1, 2, 3, 4].map(i => { const a = -90 + i * 72; const [x, y] = pt(RODA.pcd / RODA.lip, a).split(' ');
-    const anel = d.bolsao
-      ? `<circle cx="${x}" cy="${y}" r="${f(d.bolsao[0] / RODA.lip * K)}" fill="#000" fill-opacity=".3"/>`
-      : `<circle cx="${x}" cy="${y}" r="${f(d.ressalto / RODA.lip * K)}" fill="${cor}" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>`;
-    return `${anel}<circle cx="${x}" cy="${y}" r="${f(RODA.furo / RODA.lip * K)}" fill="#0b0d10"/>`; }).join('');
-  // stroke:none: a regra geral de svg do app (contorno de 2 na cor do texto) contornava cada vão e cada sombra de branco
-  return `<svg class="pr-svg" viewBox="0 0 100 100" aria-hidden="true" style="stroke:none"><circle cx="50" cy="50" r="49" fill="#1b1e23"/>`
-    + `<circle cx="50" cy="50" r="${K}" fill="${cor}"/><circle cx="50" cy="50" r="${f(d.r1 * K)}" fill="none" stroke="#000" stroke-opacity=".28" stroke-width=".7"/>`
-    + `<path d="${sombras.join('')}" fill="#000" fill-opacity=".2"/><path d="${buracos.join('')}" fill="#0b0d10"/>`
-    + (teias.length ? `<path d="${teias.join('')}" fill="${cor}"/><path d="${teias.join('')}" fill="#000" fill-opacity=".45"/><path d="${furosTeia.join('')}" fill="#0b0d10"/>` : '')
-    + `<circle cx="50" cy="50" r="${f(d.r0 * K)}" fill="none" stroke="#000" stroke-opacity=".22" stroke-width=".7"/>${furos}`
-    + `<circle cx="50" cy="50" r="${f(d.calota / RODA.lip * K)}" fill="${cor}" stroke="#000" stroke-opacity=".4" stroke-width=".8"/></svg>`;
 }
 // junta geometrias (sem índice) numa só: uma malha por parte da roda em vez de dezenas
 function juntarGeometrias(geos) {
@@ -1452,86 +1226,12 @@ export class Carro3D {
     for (const [inst, r] of Object.entries(this._rodasGLB || {})) {
       r.orig ||= r.aro.children.filter(m => m.isMesh && m.userData.mat !== 'black');
       r.desenhos ||= {};
-      if (id !== 'gt' && !r.desenhos[id] && DESENHOS_RODA[id]) r.desenhos[id] = this._gerarRoda(DESENHOS_RODA[id], r, inst);
+      if (id !== 'gt' && !r.desenhos[id] && DESENHOS_RODA[id]) r.desenhos[id] = this._gerarRodaGLB(DESENHOS_RODA[id], r, inst);
       for (const m of r.orig) m.visible = id === 'gt' || !DESENHOS_RODA[id];
       for (const [k, g] of Object.entries(r.desenhos)) g.visible = k === id;
     }
     this._caixasFoco = {};
     this._aplicarMateriais();
-  }
-  // Monta uma roda: tambor (perfil girado), raios (contorno extrudado com a face côncava), disco do cubo com 5 furos
-  // (furação 5×114,3), porcas e a calota com o losango triplo. Medidas em unidades do 3D (o pneu do modelo é ~6% maior que o real).
-  _gerarRoda(d, r, inst) {
-    if (d.glb) return this._gerarRodaGLB(d, r, inst);
-    const M = this.M, s = Math.sign(r.centro.z) || 1, R = RODA, g = new THREE.Group(); r.aro.add(g);
-    // frente da face na distância r do centro: a parte de fora fica na borda do aro e o centro afunda (concavidade)
-    const vao = R.interno - R.cubo;
-    const frente = rr => R.face - 0.012 - d.concav * Math.pow(1 - clamp((rr - R.cubo) / vao, 0, 1), 1.3);
-    const inclin = rr => { const t = clamp((rr - R.cubo) / vao, 0, 1); return t >= 1 ? 0 : d.concav * 1.3 * Math.pow(1 - t, 0.3) / vao; };   // derivada de frente
-    const curvar = (geo, esp) => {   // extrusão (z de 0 a esp) → face curva, do lado de fora da roda (s)
-      const p = geo.attributes.position, zOrig = new Float32Array(p.count);
-      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); zOrig[i] = z; p.setZ(i, s * (frente(Math.hypot(x, y)) - (esp - z))); }
-      geo.computeVertexNormals();
-      // a face da frente (tampa da extrusão) ganha a normal da superfície curva: sem isso os triângulos ficam facetados ("cristal")
-      const n = geo.attributes.normal;
-      for (let i = 0; i < p.count; i++) {
-        if (zOrig[i] < esp - 1e-5) continue;
-        const x = p.getX(i), y = p.getY(i), rr = Math.hypot(x, y) || 1e-6, f = inclin(rr), k = Math.hypot(f, 1);
-        n.setXYZ(i, -f * x / rr / k, -f * y / rr / k, s / k);
-      }
-      return geo;
-    };
-    const extr = { depth: 0.02, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.0025, bevelSegments: 1, curveSegments: 6 };
-    // raio: [[r0, ângulo0°, largura0], [r1, ângulo1°, largura1]] (a curva entre os dois pontos é uma reta em coordenadas polares)
-    let face, zf;   // zf = frente do disco do cubo (distância do centro da roda, sem o lado)
-    if (d.vaos) {   // v10.12: desenho por vãos (face, cubo e ressaltos numa malha só, guardada por lado do carro)
-      const geo = faceVaos(Object.keys(DESENHOS_RODA).find(k => DESENHOS_RODA[k] === d), s);
-      face = this._m(geo, M.roda, 'rodas', { pai: g }); zf = geo.userData.zCubo;
-    } else {
-      const pecas = [];
-      d.raios(([[r0, a0, w0], [r1, a1, w1]]) => {
-        const n = 7, esq = [], dir = [], P = t => { const rr = lerp(r0, r1, t), a = THREE.MathUtils.degToRad(lerp(a0, a1, t)); return new THREE.Vector2(rr * Math.cos(a), rr * Math.sin(a)); };
-        for (let i = 0; i <= n; i++) {
-          const t = i / n, c = P(t), tg = P(Math.min(1, t + 0.02)).sub(P(Math.max(0, t - 0.02))).normalize(), nn = new THREE.Vector2(-tg.y, tg.x), w = lerp(w0, w1, t) / 2;
-          esq.push(c.clone().addScaledVector(nn, w)); dir.push(c.clone().addScaledVector(nn, -w));
-        }
-        pecas.push(curvar(new THREE.ExtrudeGeometry(new THREE.Shape([...esq, ...dir.reverse()]), extr), extr.depth + extr.bevelThickness));
-      });
-      // disco do cubo com os furos das porcas e do centro
-      const disco = new THREE.Shape().absarc(0, 0, R.cubo + 0.008, 0, Math.PI * 2);
-      for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 + Math.PI / 2; disco.holes.push(new THREE.Path().absarc(R.pcd * Math.cos(a), R.pcd * Math.sin(a), R.furo, 0, Math.PI * 2, true)); }
-      disco.holes.push(new THREE.Path().absarc(0, 0, R.centro, 0, Math.PI * 2, true));
-      pecas.push(curvar(new THREE.ExtrudeGeometry(disco, { ...extr, depth: 0.014, curveSegments: 48 }), 0.014 + extr.bevelThickness));
-      face = this._m(juntarGeometrias(pecas), M.roda, 'rodas', { pai: g }); zf = frente(0);
-    }
-    // tambor: perfil (raio, distância da face) girado em volta do eixo
-    const perfil = [[R.sede, 0], [R.lip, 0.004], [R.lip, 0.012], [R.sede + 0.002, 0.017], [R.sede, 0.03], [R.interno - 0.006, 0.05], [R.interno - 0.006, 0.165],
-      [R.sede, 0.182], [R.lip, 0.19], [R.lip, R.face - R.fundo]].map(([rr, dd]) => new THREE.Vector2(rr, s * (R.face - dd)));
-    const tambor = new THREE.LatheGeometry(perfil, 72); tambor.rotateX(Math.PI / 2);
-    const aro = this._m(tambor, M.roda, 'rodas', { pai: g });
-    // fundo escuro atrás do cubo (os furos e a calota não deixam ver o vazio), porcas e calota
-    const zc = s * (zf - 0.016);
-    const fundo = this._m(new THREE.CircleGeometry(d.vaos ? Math.min(R.cubo + 0.006, d.r0 * R.lip - 0.002) : R.cubo + 0.006, 40), M.preto, 'rodas', { pai: g }); fundo.position.z = d.vaos ? s * (zf - 0.0145) : zc - s * 0.004; if (s < 0) fundo.rotation.y = Math.PI;
-    const porcas = [];
-    for (let i = 0; i < 5; i++) {
-      const a = i * Math.PI * 2 / 5 + Math.PI / 2, p = new THREE.CylinderGeometry(R.furo * 0.78, R.furo * 0.78, 0.02, 6); p.rotateX(Math.PI / 2);
-      p.translate(R.pcd * Math.cos(a), R.pcd * Math.sin(a), zc + s * (d.porca ?? (d.vaos ? 0.011 : 0.006))); porcas.push(p);   // porca = subida (dentro do rebaixo na versão 2)
-    }
-    const nuts = this._m(juntarGeometrias(porcas), M.cromo, 'rodas', { pai: g });
-    // calota: na cor da roda nos desenhos por vãos (16″ e 18″ versão 2, como nas fotos); preta brilhante nos demais
-    const rcal = d.calota || R.centro + 0.003, kl = rcal / (R.centro + 0.003);
-    // borda arredondada (perfil girado, de fora para dentro): o brilho na borda separa a calota do cubo, mesmo na mesma cor
-    const cal = new THREE.LatheGeometry([[rcal + 0.001, -0.004], [rcal + 0.001, 0.004], [rcal - 0.0005, 0.0072], [rcal - 0.003, 0.0082], [0, 0.0088]]
-      .map(([x, y]) => new THREE.Vector2(x, y)), 48);
-    cal.rotateX(Math.PI / 2); cal.translate(0, 0, zf); if (s < 0) cal.scale(1, 1, -1);
-    const calG = juntarGeometrias([cal]); orientarTriangulos(calG);
-    const calota = this._m(calG, d.vaos ? M.roda : M.pretoBrilho, 'rodas', { pai: g });
-    const losango = new THREE.Shape([[0, 0], [0.0055, 0.0095], [0, 0.019], [-0.0055, 0.0095]].map(([x, y]) => new THREE.Vector2(x * kl, y * kl)));
-    const los = [0, 1, 2].map(k => { const ge = new THREE.ExtrudeGeometry(losango, { depth: 0.002, bevelEnabled: false }); ge.rotateZ(k * Math.PI * 2 / 3 + Math.PI); return ge; });
-    const logo = this._m(juntarGeometrias(los), M.aluminio, 'rodas', { pai: g });   // metal fosco: aparece dos dois lados do carro
-    logo.position.z = s * (zf + 0.0078); if (s < 0) logo.rotation.y = Math.PI;
-    for (const m of [face, aro, fundo, nuts, calota, logo]) { m.userData.inst = inst; m.userData.mat = 'roda-gerada'; m.material.side = THREE.DoubleSide; }
-    return g;
   }
   // v10.15: roda por modelo 3D. O GLB (já em unidades do aro, face para +z, um furo de porca a 90°) traz a face e o lábio da
   // frente; o resto vem daqui, igual em todas as rodas: o tambor liso (começa no raio do aro do modelo, na altura do corte, e
