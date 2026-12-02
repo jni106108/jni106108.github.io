@@ -1913,6 +1913,9 @@ body.menu-descansa #chips button.on { background: color-mix(in srgb, var(--acent
   background: var(--sup2); border-radius: 14px; color: var(--txt); min-width: 0; }
 .perso-rodas .pr-mods button.ativo { border-color: var(--acento); background: var(--acento-suave); }
 .pr-svg { width: 46px; height: 46px; }
+/* v10.15: miniatura de roda por modelo 3D: fundo escuro (pneu) e o PNG em cinza como máscara pintada na cor da roda */
+.pr-png { display: block; border-radius: 50%; background: #1b1e23; position: relative; }
+.pr-png::after { content: ''; position: absolute; inset: 3%; background: var(--cor); -webkit-mask: var(--img) center / contain no-repeat; mask: var(--img) center / contain no-repeat; }
 .pr-mods b { font-size: 11.5px; white-space: nowrap; }
 .pr-mods small { font-size: 9.5px; font-weight: 700; color: var(--txt3); white-space: nowrap; }
 .pr-cores { display: flex; gap: 2px; }
