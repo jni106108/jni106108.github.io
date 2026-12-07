@@ -7,7 +7,7 @@ Gêmeo digital de manutenção do **Mitsubishi Lancer GT 2.0 5MT (CY4A)**: carro
 
 ## Como abrir (PC)
 
-Dê dois cliques em **`Iniciar Lancer Garagem.bat`**. O navegador abre em `http://localhost:8090` (porta definida no `.bat`).
+Dê dois cliques em **`Iniciar Lancer Garagem.bat`**. O navegador abre em `http://localhost:8080` (porta definida no `.bat`).
 Deixe a janela preta aberta enquanto usa o app; para encerrar, feche-a.
 
 > Não há nada para instalar: o app usa three.js direto da CDN (precisa de internet na primeira abertura).
@@ -79,6 +79,7 @@ Nenhum arquivo desta pasta passa de 25 MB (o maior é `modelo/lancer.glb`, com 1
 ## Modelo 3D
 
 - Original: “Mitsubishi Lancer Sedan 2009” por **Nieve5677** ([Sketchfab](https://sketchfab.com/3d-models/mitsubishi-lancer-sedan-2009-5219adf1a62b4b7393d3c1fc451be88b)), licença **CC BY 4.0**. O crédito também aparece no menu ⋮ do app.
+- Rodas não originais (Personalizar → Rodas), todas **CC BY 4.0**, adaptadas (miolo, aro de trás e porcas do app): “OZ Superturismo” por **Casperr0007**, “Enkei NT03+M” por **flathat3d**, “5 Spoke Sport Rims” por **VItaliko** e “Rotiform BLQ” por **collinbachet** (Sketchfab). Os créditos também aparecem em Configurações → Sobre.
 - O original (40 MB, 1,17 mi de triângulos, peças sem nome) está em `../lancer-garagem-originais/`. A ferramenta `ferramentas/preparar-modelo.html` (que pede o arquivo original) faz o seguinte:
   - separa as peças pela geometria e classifica cada uma numa zona do app pela posição no carro (capô, portas E/D, para-lamas, rodas FE/FD/TE/TD…);
   - simplifica a malha com meshoptimizer e grava `modelo/lancer.glb`. Cada malha recebe o nome `zona|peça|material`.
