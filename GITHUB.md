@@ -24,4 +24,4 @@ só sobe para o GitHub quando fechamos uma **versão cheia** (várias funcionali
 
 - Arquivos em `modelo/`, `docs/` e `data/diagramas/` ficam guardados no celular para sempre (cache "pesado"). Ao trocar um
   deles, o código precisa mudar o `rev` (rodas) ou o nome; o Claude cuida disso e avisa.
-- Nunca subir nada de `../lancer-ferramentas` nem de `../lancer-garagem-originais`.
+- Nunca subir nada de `../lancer-ferramentas` nem de `../lancer-garagem-originais`. 
