@@ -169,6 +169,13 @@ const urlManual = pagina => {
 // Novidades de cada versão (a primeira da lista é a atual). Aparece em Configurações → Novidades e abre
 // sozinha na primeira vez que o app é aberto numa versão nova. Para publicar uma versão: acrescente no topo.
 const NOVIDADES = [
+  { versao: '10.16', data: '04/12/2026', titulo: 'Rodas esportivas com diâmetro à escolha', itens: [
+    'Quatro rodas novas em Personalizar → Rodas: OZ Superturismo, Enkei NT03, Sport 5 e Rotiform BLQ, no mesmo acabamento das de fábrica.',
+    'Nelas você escolhe o diâmetro (16″ a 18″ ou 17″ a 19″) e o pneu muda junto para a medida certa daquele aro, sem mudar a altura do carro.',
+    'As rodas de fábrica continuam no tamanho original, indicado com um cadeado.',
+    'A lista de rodas rola para o lado, com setas mostrando que há mais opções; com o celular deitado, o painel também rola para baixo.',
+    'Os créditos dos autores das rodas estão em Configurações → Sobre.',
+  ] },
   // (as 10.12 a 10.14, com as rodas desenhadas por código, não chegaram a ser publicadas: o que ficou delas está aqui)
   { versao: '10.15', data: '02/12/2026', titulo: 'Rodas em 3D de verdade', itens: [
     'As rodas 18″ versão 2 (2016 em diante) e 16″ HL/HLE agora são modelos 3D completos, com o formato real dos raios, do cubo e da borda.',
@@ -1579,7 +1586,7 @@ function modalConfig() {
         seg('backupDias', [[7, '7 d'], [15, '15 d'], [30, '30 d'], [0, 'Nunca']]))}
       <div class="secao">Sobre</div>
       <button class="cfg-l cfg-nov" data-acao="novidades"><span class="ico-q">${CICO.estrela}</span><b>Novidades</b><small>v${NOVIDADES[0].versao}</small><i>›</i></button>
-      <p class="cfg-sobre">Lancer Club 67 · Mitsubishi Lancer (CY4A) · ${VEICULO_BASE.motor} · catálogo EPC Mitsubishi (Amayama) · manual do proprietário Lancer 2012${carro.modeloReal ? ` · modelo 3D “Mitsubishi Lancer Sedan 2009” por <a href="https://sketchfab.com/3d-models/mitsubishi-lancer-sedan-2009-5219adf1a62b4b7393d3c1fc451be88b" target="_blank" rel="noopener">Nieve5677</a>, <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (simplificado; mecânica interna genérica)` : ''}</p>
+      <p class="cfg-sobre">Lancer Club 67 · Mitsubishi Lancer (CY4A) · ${VEICULO_BASE.motor} · catálogo EPC Mitsubishi (Amayama) · manual do proprietário Lancer 2012${carro.modeloReal ? ` · modelo 3D “Mitsubishi Lancer Sedan 2009” por <a href="https://sketchfab.com/3d-models/mitsubishi-lancer-sedan-2009-5219adf1a62b4b7393d3c1fc451be88b" target="_blank" rel="noopener">Nieve5677</a>, <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (simplificado; mecânica interna genérica)` : ''} · rodas ${CREDITOS_RODAS.map(([t, a, u]) => `“${t}” por <a href="https://sketchfab.com/3d-models/${u}" target="_blank" rel="noopener">${a}</a>`).join(', ')}, <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (adaptadas: miolo, aro de trás e porcas do app)</p>
     </div>`);
 }
 function aplicarTema() {
@@ -1924,7 +1931,26 @@ function abrirSubPerso(qual) {
 const corCarro = () => cfg().corPerso || D.getEstado().veiculo.cor;
 // v10.11: modelos de roda (o 3D gera os desenhos em carro3d.js): [id, nome, detalhe, estado curto, cor de fábrica (null = prata)]
 // v10.12: nomes sem "GT" — 18″ versão 1 (a do modelo) e versão 2; os ids gravados ('gt', 'gt16', 'hl16') não mudam
-const RODAS_MODELOS = [['gt', '18″ versão 1', '2011–2015', '18″ versão 1', null], ['gt16', '18″ versão 2', '2016 em diante', '18″ versão 2', null], ['hl16', '16″', 'HL/HLE', '16″ HL/HLE', null]];
+// L40: 6º campo = aro: número = roda de fábrica (tamanho fixo); [mín, máx, padrão] = não original (diâmetro à escolha).
+// O diâmetro é o aro do pneu: o 3D (setPneu) escala a roda pelo aro e o pneu ideal de cada aro mantém o diâmetro total.
+const RODAS_MODELOS = [['gt', '18″ versão 1', '2011–2015', '18″ versão 1', null, 18], ['gt16', '18″ versão 2', '2016 em diante', '18″ versão 2', null, 18],
+  ['hl16', '16″', 'HL/HLE', '16″ HL/HLE', null, 16],
+  ['oz', 'OZ', 'Superturismo', 'OZ', null, [16, 18, 17]], ['enkei', 'Enkei NT03', 'NT03', 'Enkei', null, [17, 19, 18]],
+  ['sport5', 'Sport 5', '5 raios', 'Sport 5', null, [16, 18, 17]], ['rotiform', 'Rotiform BLQ', 'BLQ', 'Rotiform', null, [17, 19, 18]]];
+// pneu de cada aro com o diâmetro mais próximo do original (650,7 mm), na largura de fábrica: 16″ = o do HL/HLE (+0,3%),
+// 17″ −0,6%, 18″ o original, 19″ +0,6%
+const PNEU_IDEAL = { 16: '205/60R16', 17: '215/50R17', 18: PNEU_ORIGINAL, 19: '215/40R19' };
+const modeloRoda = id => RODAS_MODELOS.find(m => m[0] === (id || 'gt')) || RODAS_MODELOS[0];
+const aroPneu = s => lerMedida(s || PNEU_ORIGINAL).aro;
+// troca as quatro rodas para o pneu ideal do aro (o aviso de ±3% não aparece: o ideal está dentro da equivalência)
+function pneuDoAro(aro) {
+  const s = PNEU_IDEAL[aro]; ui.perso.pneu = ui.perso.pneuTras = s === PNEU_ORIGINAL ? null : s;
+  ui.pneusAceitos?.add(s); ui.persoAviso = null;
+}
+// créditos das rodas não originais (CC BY 4.0: autor e link na tela Sobre)
+const CREDITOS_RODAS = [['OZ Superturismo', 'Casperr0007', 'oz-superturismo-f6ad9f7d27cb43b1b9e803918b987971'],
+  ['Enkei NT03+M', 'flathat3d', 'enkei-nt03m-wheels-6d31c56557b945a5abd4015884461dc4'],
+  ['5 Spoke Sport Rims', 'VItaliko', '5-spoke-sport-rims-767af6e5ce0c42c3a782a7beebfca433'], ['Rotiform BLQ', 'collinbachet', 'rotiform-blq-2a302ddcd3e34c018aa7d7707b807961']];
 // miniatura de frente: rodas por modelo 3D = PNG do próprio modelo; a 18″ versão 1 (a roda do modelo do carro) = desenho à mão
 function svgRoda(id, cor) {
   // v10.15: rodas por modelo 3D: miniatura renderizada do próprio modelo (PNG cinza usado como máscara, na cor da roda)
@@ -1942,6 +1968,8 @@ const PLACAS = [['original', 'Centro', 'placaCentro'], ['lado', 'Lado', 'placaLa
 function renderPerso() {
   const c = ui.perso, sub = ui.persoSub, cor = CORES_RODAS.find(([v]) => (c.corRodas ?? null) === v) || CORES_RODAS[0];
   const corAtual = c.corPerso || D.getEstado().veiculo.cor;
+  // L40: a tela é redesenhada a cada toque: guarda onde as listas de Rodas estavam roladas
+  const rolH = $('#perso-lista .pr-mods')?.scrollLeft, rolV = $('#perso-lista .perso-rodas')?.scrollTop;
   const item = ({ s, ico, nome, estado }) =>
     `<button class="perso-item ${sub === s ? 'ativo' : ''}" data-acao="perso-sub" data-sub="${s}" aria-expanded="${sub === s}" title="${esc(nome)}: ${esc(estado)}">
       <span class="pi-ico">${ico}</span><b>${nome}</b><small>${estado}</small></button>`;
@@ -1952,14 +1980,26 @@ function renderPerso() {
       <button class="perso-ok" data-acao="perso-confirmar" title="Confirmar" aria-label="Confirmar e salvar">${ICO.check}</button>
     </div>
     ${sub === 'rodas' ? `<div class="perso-sub perso-rodas">
+      <button class="pc-seta esq pr-v" data-acao="pr-rolar" data-eixo="v" data-dir="-1" aria-label="Ver as opções de cima" hidden>${ICO.voltar}</button>
       <small class="pr-tit">Modelo</small>
-      <div class="pr-mods" role="radiogroup" aria-label="Modelo da roda">${RODAS_MODELOS.map(([k, nome, sub2]) => { const sel = (c.rodaModelo || 'gt') === k;
-        return `<button type="button" role="radio" aria-checked="${sel}" class="${sel ? 'ativo' : ''}" data-perso="rodaModelo:${k}" title="${esc(nome)} · ${esc(sub2)}">${svgRoda(k, sel ? (cor[2] || cor[0]) : '#9aa1a8')}<b>${nome}</b><small>${sub2}</small></button>`; }).join('')}</div>
+      <div class="pr-rolo">
+      <button class="pc-seta esq" data-acao="pr-rolar" data-dir="-1" aria-label="Ver as rodas anteriores" hidden>${ICO.voltar}</button>
+      <div class="pr-mods" role="radiogroup" aria-label="Modelo da roda">${RODAS_MODELOS.map(([k, nome, sub2, , , aro]) => { const sel = (c.rodaModelo || 'gt') === k;
+        const det = typeof aro === 'number' ? sub2 : `${aro[0]}–${aro[1]}″`;   // não original: a faixa de diâmetros
+        return `<button type="button" role="radio" aria-checked="${sel}" class="${sel ? 'ativo' : ''}" data-perso="rodaModelo:${k}" title="${esc(nome)} · ${esc(det)}">${svgRoda(k, sel ? (cor[2] || cor[0]) : '#9aa1a8')}<b>${nome}</b><small>${det}</small></button>`; }).join('')}</div>
+      <button class="pc-seta dir" data-acao="pr-rolar" data-dir="1" aria-label="Ver mais rodas" hidden><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      </div>
+      <small class="pr-tit">Diâmetro</small>
+      ${(() => { const aro = modeloRoda(c.rodaModelo)[5], pn = medidasPneu(c), atual = aroPneu(pn.diant);
+        const pneu = `<span class="pr-pneu">${pn.diant === pn.tras ? `Pneu <b>${fmtMedida(pn.diant)}</b>` : `<b>${fmtMedida(pn.diant)}</b> · <b>${fmtMedida(pn.tras)}</b>`}</span>`;
+        if (typeof aro === 'number') return `<div class="pr-dia fixo">${ICO.cadeado}<span><b>${aro}″</b> de fábrica</span>${pneu}</div>`;
+        const bts = []; for (let a = aro[0]; a <= aro[1]; a++) bts.push(`<button type="button" role="radio" aria-checked="${a === atual}" class="${a === atual ? 'ativo' : ''}" data-acao="roda-aro" data-aro="${a}">${a}″</button>`);
+        return `<div class="pr-dia" role="radiogroup" aria-label="Diâmetro da roda">${bts.join('')}${pneu}</div>`; })()}
       <small class="pr-tit">Cor</small>
       <div class="pr-cores" role="radiogroup" aria-label="Cor das rodas">${CORES_RODAS.map(([v, n, amostra]) => {
       const sel = (c.corRodas ?? null) === v;
       return `<button type="button" role="radio" aria-checked="${sel}" title="${n}" data-perso="corRodas:${v ?? 'null'}" class="${sel ? 'ativo' : ''}"><i style="background:${amostra || v}"></i><small>${n.replace(' (prata)', '')}</small></button>`; }).join('')}</div>
-      ${c.rodaModelo === 'hl16' && medidasPneu(c).diant.endsWith('R16') ? `<p class="pr-aviso">${ICO.info}<span>Aro 16″: pneus <b>205/60 R16</b>, os de fábrica do HL/HLE — o diâmetro total é o mesmo do original, então a altura do carro e o velocímetro não mudam.</span></p>` : ''}
+      <button class="pc-seta dir pr-v" data-acao="pr-rolar" data-eixo="v" data-dir="1" aria-label="Ver mais opções abaixo" hidden><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>` : ''}
     ${sub === 'placa' ? `<div class="perso-sub perso-placa" role="radiogroup" aria-label="Placa">${PLACAS.map(([v, n, ico]) => {
       const sel = (c.placaDianteira || 'original') === v;
@@ -1976,7 +2016,7 @@ function renderPerso() {
       ${item({ s: 'cor', ico: `${ICO.paleta}<i class="pi-cor" style="background:${corAtual}"></i>`, nome: 'Cor', estado: c.corPerso ? c.corPerso.toUpperCase() : 'Fábrica' })}
       ${item({ s: 'aerofolio', ico: ICO.aerofolio, nome: 'Aerofólio', estado: c.aerofolio ? 'GT' : 'Sem' })}
       ${item({ s: 'placa', ico: ICO.placa, nome: 'Placa', estado: { lado: 'Lado', sem: 'Sem' }[c.placaDianteira] || 'Centro' })}
-      ${item({ s: 'rodas', ico: `${ICO.roda}<i class="pi-cor" style="background:${cor[2] || cor[0]}"></i>`, nome: 'Rodas', estado: (RODAS_MODELOS.find(m => m[0] === (c.rodaModelo || 'gt')) || RODAS_MODELOS[0])[3] })}
+      ${item({ s: 'rodas', ico: `${ICO.roda}<i class="pi-cor" style="background:${cor[2] || cor[0]}"></i>`, nome: 'Rodas', estado: (m => typeof m[5] === 'number' ? m[3] : `${m[3]} ${aroPneu(medidasPneu(c).diant)}″`)(modeloRoda(c.rodaModelo)) })}
       ${item({ s: 'pneus', ico: ICO.pneu, nome: 'Pneus', estado: (c.pneu || null) === (c.pneuTras || null) ? fmtMedida(c.pneu || PNEU_ORIGINAL) : 'Frente ≠ trás' })}
       <button class="perso-item bloqueado" data-acao="perso-mais" aria-disabled="true" title="Personalizar mais peças: em breve"><span class="pi-ico">${ICO.cadeado}</span><b>Mais peças</b><small>em breve</small></button>
     </div>
@@ -1989,6 +2029,15 @@ function renderPerso() {
   const car = $('#perso-lista .perso-carrossel');
   car.addEventListener('scroll', setasPerso, { passive: true });
   $('#perso-lista .perso-car').addEventListener('scroll', setasPerso, { passive: true });   // deitado: a lista rola na vertical
+  // L40: Rodas: os modelos rolam para o lado (setas nas pontas); deitado, a coluna da escolha também rola para baixo
+  const mods = $('#perso-lista .pr-mods'), rodasV = $('#perso-lista .perso-rodas');
+  if (mods) {
+    if (rolH != null) mods.scrollLeft = rolH;
+    else { const a = mods.querySelector('.ativo'); if (a) mods.scrollLeft = a.offsetLeft - (mods.clientWidth - a.offsetWidth) / 2; }
+    if (rolV != null) rodasV.scrollTop = rolV;
+    mods.addEventListener('scroll', setasRodas, { passive: true });
+    rodasV.addEventListener('scroll', setasRodas, { passive: true });
+  }
   requestAnimationFrame(setasPerso);
   posicionarFlut();
   // balão da cor: montado ao abrir a opção e desmontado ao fechar (enquanto aberto, a roda de cores não é redesenhada)
@@ -2002,8 +2051,22 @@ function setasPerso() {
   const vert = telaLarga(), el = $(vert ? '#perso-lista .perso-car' : '#perso-lista .perso-carrossel'); if (!el) return;
   const [pos, vis, tot] = vert ? [el.scrollTop, el.clientHeight, el.scrollHeight] : [el.scrollLeft, el.clientWidth, el.scrollWidth];
   const mais = tot - vis > 2;
-  $('#perso-lista .pc-seta.esq').hidden = !mais || pos < 4;
-  $('#perso-lista .pc-seta.dir').hidden = !mais || pos + vis >= tot - 4;
+  $('#perso-lista .perso-car > .pc-seta.esq').hidden = !mais || pos < 4;
+  $('#perso-lista .perso-car > .pc-seta.dir').hidden = !mais || pos + vis >= tot - 4;
+  setasRodas();
+}
+// L40: setas da lista de modelos de roda (para os lados) e, deitado, da coluna de Rodas (para cima e para baixo)
+function setasRodas() {
+  const mods = $('#perso-lista .pr-mods'); if (!mods) return;
+  const ponta = (el, vert, esq, dir) => {
+    const [pos, vis, tot] = vert ? [el.scrollTop, el.clientHeight, el.scrollHeight] : [el.scrollLeft, el.clientWidth, el.scrollWidth];
+    const mais = tot - vis > 2;
+    esq.hidden = !mais || pos < 4; dir.hidden = !mais || pos + vis >= tot - 4;
+  };
+  const rolo = $('#perso-lista .pr-rolo');
+  ponta(mods, false, rolo.querySelector('.pc-seta.esq'), rolo.querySelector('.pc-seta.dir'));
+  const col = $('#perso-lista .perso-rodas'), [vc, vb] = col.querySelectorAll(':scope > .pr-v');
+  if (telaLarga()) ponta(col, true, vc, vb); else vc.hidden = vb.hidden = true;
 }
 // menu vertical do aerofólio: logo acima do item, com a setinha apontando para ele
 function posicionarFlut() {
@@ -2844,10 +2907,11 @@ function onClique(e) {
     if (k === 'rodaModelo') {
       // v10.11: o modelo vem na cor de fábrica (pode trocar depois) e o pneu acompanha o aro: aro 16 → 205/60 R16 (o de fábrica
       // do HL, mesmo diâmetro do original); voltar a uma roda 18″ com pneu aro 16 → volta ao 215/45 R18
-      const mod = RODAS_MODELOS.find(m => m[0] === v), aro16 = s => (s || PNEU_ORIGINAL).endsWith('R16');
-      if (mod) ui.perso.corRodas = mod[4];
-      if (v === 'hl16' && !(aro16(ui.perso.pneu) && aro16(ui.perso.pneuTras))) { ui.perso.pneu = ui.perso.pneuTras = '205/60R16'; ui.pneusAceitos?.add('205/60R16'); }
-      else if (v !== 'hl16' && (aro16(ui.perso.pneu) || aro16(ui.perso.pneuTras))) { ui.perso.pneu = ui.perso.pneuTras = null; }
+      // L40: generalizado: roda de fábrica = o aro dela; não original = mantém o aro atual se couber na faixa, senão o padrão
+      const mod = modeloRoda(v), aro = mod[5], ad = aroPneu(ui.perso.pneu), at = aroPneu(ui.perso.pneuTras);
+      ui.perso.corRodas = mod[4];
+      const quer = typeof aro === 'number' ? aro : ad >= aro[0] && ad <= aro[1] ? ad : aro[2];
+      if (ad !== quer || at !== quer) pneuDoAro(quer);
       ui.persoAviso = null;
     }
     carro.setPersonalizacao({ ...cfg(), ...ui.perso });
@@ -2993,6 +3057,15 @@ function onClique(e) {
     case 'perso-rolar': {
       if (telaLarga()) { const l = $('#perso-lista .perso-car'); l.scrollBy({ top: +ds.dir * l.clientHeight * 0.7, behavior: 'smooth' }); return; }
       const car = $('#perso-lista .perso-carrossel'); car.scrollBy({ left: +ds.dir * car.clientWidth * 0.7, behavior: 'smooth' }); return;
+    }
+    case 'pr-rolar': {   // L40: setas de Rodas
+      if (ds.eixo === 'v') { const l = $('#perso-lista .perso-rodas'); l.scrollBy({ top: +ds.dir * l.clientHeight * 0.7, behavior: 'smooth' }); return; }
+      const l = $('#perso-lista .pr-mods'); l.scrollBy({ left: +ds.dir * l.clientWidth * 0.7, behavior: 'smooth' }); return;
+    }
+    case 'roda-aro': {   // L40: diâmetro da roda não original = pneu ideal daquele aro nas quatro rodas
+      pneuDoAro(+ds.aro);
+      carro.setPersonalizacao({ ...cfg(), ...ui.perso });
+      renderPerso(); ajustarMargem(); return;
     }
     case 'tela': return alternarMenu('tela');
     case 'manual-abrir': return fecharMenus();   // o link abre o PDF em outra aba

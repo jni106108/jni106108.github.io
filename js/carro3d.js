@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V3 = THREE.Vector3;
 const L = 2.285, A = 0.88;                   // meio comprimento, meia largura
@@ -65,6 +66,12 @@ const DESENHOS_RODA = {
   // lancer-ferramentas/referencias-rodas). rev → ?r= na URL (o GLB fica no cache "pesado": suba ao refazer)
   gt16: { glb: 'modelo/rodas/v2-18.glb', rev: 2 },
   hl16: { glb: 'modelo/rodas/hl-16.glb', rev: 2 },
+  // L40: rodas não originais (Sketchfab, CC BY: crédito em Sobre), mesmo preparo e acabamento das de fábrica.
+  // vinco = ângulo (graus) acima do qual a luz marca a quina (malhas feitas à mão)
+  oz: { glb: 'modelo/rodas/oz.glb', rev: 1, vinco: 40 },
+  enkei: { glb: 'modelo/rodas/enkei.glb', rev: 1, vinco: 40 },
+  sport5: { glb: 'modelo/rodas/sport5.glb', rev: 1, vinco: 40 },
+  rotiform: { glb: 'modelo/rodas/rotiform.glb', rev: 1, vinco: 40 },
 };
 // miniatura de uma roda por modelo 3D (PNG em tons de cinza, pintado pela cor da roda com máscara); null = desenho em SVG
 export const iconeRoda = id => { const d = DESENHOS_RODA[id]; return d?.glb ? d.glb.replace(/\.glb$/, '.png') + '?r=' + d.rev : null; };
@@ -1242,7 +1249,10 @@ export class Carro3D {
     const url = `${d.glb}?r=${d.rev || 1}`;
     const carga = (this._rodasArq ||= {})[url] ||= new GLTFLoader().loadAsync(url).then(gl => {
       let mesh = null; gl.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; });
-      const geo = mesh.geometry; geo.deleteAttribute('normal'); geo.computeVertexNormals(); geo.computeBoundingSphere();
+      let geo = mesh.geometry; geo.deleteAttribute('normal'); geo.computeVertexNormals();
+      // L40: malhas feitas à mão (quinas vivas) com vinco acima de `vinco` graus; as da IA continuam todas suaves
+      if (d.vinco) geo = toCreasedNormals(geo, d.vinco * Math.PI / 180);
+      geo.computeBoundingSphere();
       return { geo, ex: { ...mesh.userData } };
     });
     carga.then(({ geo, ex }) => {
@@ -1256,12 +1266,22 @@ export class Carro3D {
       const tambor = new THREE.LatheGeometry(perfil, 96); tambor.rotateX(Math.PI / 2);
       pecas.push(this._m(tambor, M.roda, 'rodas', { pai: g }));
       // porcas: nos furos do modelo (raio pcd), com o topo logo abaixo da frente do cubo
-      const zf = ex.zCubo, porcas = [];
+      // (L40: com o cubo do app, ex.miolo, as porcas ficam um pouco para fora da frente dele)
+      const zf = ex.zCubo, porcas = [], zp = ex.miolo ? zf - 0.005 : zf - 0.013;
       for (let i = 0; i < 5; i++) {
         const a = i * Math.PI * 2 / 5 + Math.PI / 2, p = new THREE.CylinderGeometry(R.furo * 0.78, R.furo * 0.78, 0.02, 6); p.rotateX(Math.PI / 2);
-        p.translate(ex.pcd * Math.cos(a), ex.pcd * Math.sin(a), s * (zf - 0.013)); porcas.push(p);
+        p.translate(ex.pcd * Math.cos(a), ex.pcd * Math.sin(a), s * zp); porcas.push(p);
       }
       pecas.push(this._m(juntarGeometrias(porcas), M.cromo, 'rodas', { pai: g }));
+      // L40: roda sem os 5 furos do Lancer (ex.: OZ, de 4): o miolo dela foi cortado e o app põe um cubo liso no lugar
+      if (ex.miolo) {
+        const rm = ex.miolo + 0.002;
+        const cubo = new THREE.LatheGeometry([[ex.calota, zf - 0.002], [rm - 0.004, zf - 0.002], [rm, zf - 0.006], [rm, zf - 0.03]]
+          .map(([x, y]) => new THREE.Vector2(x, y)), 64);
+        cubo.rotateX(Math.PI / 2); if (s < 0) cubo.scale(1, 1, -1);
+        const cG = juntarGeometrias([cubo]); orientarTriangulos(cG);
+        pecas.push(this._m(cG, M.roda, 'rodas', { pai: g }));
+      }
       // calota na cor da roda, cobrindo o miolo cortado do modelo, com o losango triplo
       const rcal = ex.calota + 0.003, kl = rcal / (R.centro + 0.003);
       const cal = new THREE.LatheGeometry([[rcal + 0.001, -0.006], [rcal + 0.001, 0.003], [rcal - 0.0005, 0.0062], [rcal - 0.003, 0.0072], [0, 0.0078]]
