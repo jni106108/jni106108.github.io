@@ -1924,3 +1924,31 @@ body.menu-descansa #chips button.on { background: color-mix(in srgb, var(--acent
 .pr-aviso svg { width: 16px; height: 16px; flex: none; color: var(--acento); margin-top: 1px; }
 .largo .perso-lista > .perso-sub.perso-rodas { flex-wrap: nowrap; gap: 6px; }
 @media (max-height: 440px) { .largo .pr-svg { width: 38px; height: 38px; } .largo .pr-aviso { padding: 5px 8px; font-size: 11px; } }
+
+/* ══ L40 ══════════════════════════════════════════════════════ */
+/* Rodas: os modelos rolam para o lado (setas nas pontas, iguais às da lista de opções) e cada roda não original tem diâmetro */
+.pr-rolo { position: relative; min-width: 0; }
+.pr-rolo .pr-mods { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
+.pr-rolo .pr-mods::-webkit-scrollbar { display: none; }
+.perso-rodas .pr-rolo .pr-mods button { flex: 0 0 100px !important; width: 100px; scroll-snap-align: start; }
+.pr-mods small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.perso-rodas .pc-seta { display: grid; flex: none !important; padding: 0; border-radius: 0; gap: 0; }
+.pr-rolo .pc-seta { position: absolute; top: 0; bottom: 0; height: auto; width: 34px; }
+.pr-rolo .pc-seta svg { transform: none; }
+.largo .pr-rolo .pc-seta { position: absolute; width: 34px; animation: none; }
+.largo .pr-rolo .pc-seta.esq { top: 0; left: -4px; background: linear-gradient(270deg, transparent, var(--sup) 55%); }
+.largo .pr-rolo .pc-seta.dir { top: 0; bottom: 0; right: -4px; background: linear-gradient(90deg, transparent, var(--sup) 55%); animation: cutuca 1.6s ease-in-out 3; }
+.pr-dia { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+.perso-rodas .pr-dia button { flex: 0 0 56px !important; height: 38px; display: grid; place-items: center; padding: 0; border: 1.5px solid var(--borda);
+  background: var(--sup2); border-radius: 12px; font-size: 15px; font-weight: 700; color: var(--txt); }
+.perso-rodas .pr-dia button.ativo { border-color: var(--acento); background: var(--acento-suave); color: var(--acento); }
+.pr-pneu { margin-left: auto; font-size: 12px; color: var(--txt2); white-space: nowrap; }
+.pr-pneu b { font-size: 13px; color: var(--txt); }
+.pr-dia.fixo { gap: 8px; font-size: 13px; color: var(--txt2); }
+.pr-dia.fixo > svg { width: 16px; height: 16px; flex: none; }
+.pr-dia.fixo b { color: var(--txt); }
+.perso-rodas > .pr-v { display: none; }
+/* deitado: a coluna de Rodas rola na vertical; as setas ficam por cima do conteúdo, no alto e embaixo */
+.largo .perso-rodas > .pr-v:not([hidden]) { display: grid; flex: none; }
+.largo .perso-rodas > .pr-v.esq { margin-bottom: -26px; }
+.largo .perso-rodas > .pr-v.dir { margin-top: -26px; }
